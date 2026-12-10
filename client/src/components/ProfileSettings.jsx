@@ -3,6 +3,7 @@ import { ImageUp } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import Avatar, { AVATAR_COLORS, AVATAR_ICONS } from './Avatar.jsx';
+import PasswordInput from './PasswordInput.jsx';
 
 const input =
   'w-full rounded-md bg-neutral-900 px-3 py-2 text-sm outline-none ring-1 ring-white/10 placeholder:text-neutral-600 focus:ring-white/30';
@@ -186,7 +187,7 @@ export function UnlockSection() {
             {pin !== '' && <input type="password" inputMode="numeric" autoComplete="off" placeholder="Repeat PIN" value={repeat} onChange={digits(setRepeat)} className={input} />}
           </>
         )}
-        <input type="password" autoComplete="current-password" placeholder="Current password, to confirm" value={current} onChange={(e) => setCurrent(e.target.value)} className={input} required />
+        <PasswordInput autoComplete="current-password" placeholder="Current password, to confirm" value={current} onChange={(e) => setCurrent(e.target.value)} className={input} required />
         <div>
           <button disabled={busy || unchanged || (changingPin && pin.length < 4)} className={button}>Save</button>
         </div>

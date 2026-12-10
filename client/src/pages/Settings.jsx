@@ -5,6 +5,7 @@ import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import SettingsTabs from '../components/SettingsTabs.jsx';
 import { ProfileSection, UnlockSection } from '../components/ProfileSettings.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 
 const input =
   'w-full rounded-md bg-neutral-900 px-3 py-2 text-sm outline-none ring-1 ring-white/10 placeholder:text-neutral-600 focus:ring-white/30';
@@ -103,9 +104,9 @@ function ChangePassword() {
   return (
     <Section title="Password">
       <form onSubmit={submit} className="grid max-w-sm gap-3">
-        <input type="password" autoComplete="current-password" placeholder="Current password" value={current} onChange={(e) => setCurrent(e.target.value)} className={input} required />
-        <input type="password" autoComplete="new-password" placeholder="New password (10+ characters)" value={next} onChange={(e) => setNext(e.target.value)} className={input} minLength={10} required />
-        <input type="password" autoComplete="new-password" placeholder="Repeat new password" value={repeat} onChange={(e) => setRepeat(e.target.value)} className={input} minLength={10} required />
+        <PasswordInput autoComplete="current-password" placeholder="Current password" value={current} onChange={(e) => setCurrent(e.target.value)} className={input} required />
+        <PasswordInput autoComplete="new-password" placeholder="New password (10+ characters)" value={next} onChange={(e) => setNext(e.target.value)} className={input} minLength={10} required />
+        <PasswordInput autoComplete="new-password" placeholder="Repeat new password" value={repeat} onChange={(e) => setRepeat(e.target.value)} className={input} minLength={10} required />
         <div>
           <button disabled={busy} className={button}>Change password</button>
         </div>

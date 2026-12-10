@@ -8,6 +8,7 @@ import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import Avatar from '../components/Avatar.jsx';
 import SettingsTabs from '../components/SettingsTabs.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 
 const input =
   'w-full rounded-md bg-neutral-900 px-3 py-2 text-sm outline-none ring-1 ring-white/10 placeholder:text-neutral-600 focus:ring-white/30';
@@ -280,8 +281,7 @@ function Users({ me, tick, onChange }) {
               </div>
               {resetFor?.id === u.id && (
                 <form onSubmit={resetPassword} className="mt-3 flex flex-wrap gap-2 pl-[52px]">
-                  <input
-                    type="password"
+                  <PasswordInput
                     autoComplete="new-password"
                     autoFocus
                     placeholder={`New password for ${u.display_name} (10+ characters)`}
@@ -289,7 +289,8 @@ function Users({ me, tick, onChange }) {
                     onChange={(e) => setNewPassword(e.target.value)}
                     minLength={10}
                     required
-                    className={`${input} max-w-xs`}
+                    className={input}
+                    wrapperClassName="w-full max-w-xs"
                   />
                   <button disabled={busy || newPassword.length < 10} className={button}><Check size={15} /> Set</button>
                   <button type="button" onClick={() => setResetFor(null)} className={ghost}><X size={12} /> Cancel</button>
@@ -304,7 +305,7 @@ function Users({ me, tick, onChange }) {
       <form onSubmit={create} className="mt-2 grid gap-3 sm:grid-cols-2">
         <input placeholder="Username" autoComplete="off" value={form.username} onChange={field('username')} className={input} required />
         <input placeholder="Nickname" autoComplete="off" value={form.display_name} onChange={field('display_name')} className={input} />
-        <input type="password" placeholder="Password (10+ characters)" autoComplete="new-password" value={form.password} onChange={field('password')} className={input} minLength={10} required />
+        <PasswordInput placeholder="Password (10+ characters)" autoComplete="new-password" value={form.password} onChange={field('password')} className={input} minLength={10} required />
         <label className="flex items-center gap-2 text-sm text-neutral-300">
           <input type="checkbox" checked={form.is_admin} onChange={field('is_admin')} className="accent-[var(--color-accent)]" /> Admin (can add and remove users)
         </label>
