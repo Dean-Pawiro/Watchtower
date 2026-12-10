@@ -62,6 +62,7 @@ try {
     require __DIR__ . '/routes/calendar.php';
     require __DIR__ . '/routes/stats.php';
     require __DIR__ . '/routes/data.php';
+    require __DIR__ . '/routes/app.php';
 
     // Every route runs require_auth() first, except /auth/login, /auth/profiles
     // and /avatars/{file} (the "Who's watching?" screen shows before login).

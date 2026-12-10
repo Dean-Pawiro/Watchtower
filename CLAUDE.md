@@ -28,6 +28,7 @@ Work through it phase by phase and tick off the checklist items there as they ar
 ## Rules
 - API keys and secrets stay server-side, read from `.env`. The client only calls `/api/*` on our PHP server. Exception: the login screens load Google's reCAPTCHA v3 script when `RECAPTCHA_SITE_KEY` is set (Dean, 9 Dec 2026).
 - Never commit `.env`, `backups/` or any credentials.
+- Visitors without an account only get the login screen's code (Dean, 10 Dec 2026): `App.jsx` and `Login.jsx` must not import pages, players or sources; everything after sign-in loads lazily through `AppRoutes.jsx`, which the build puts in `api/app/` and `GET /api/app/{file}` hands to signed-in users only.
 - Every `/api` route sits behind `requireAuth`, except `/api/auth/login`, `/api/auth/profiles` and `/api/avatars/{file}` (the "Who's watching?" screen, approved by Dean 9 Dec 2026). Those two show nicknames and pictures only, never usernames.
 - Every query on per-user tables (`library`, `progress`, `history`, `reminders`, `sync_queue`, `oauth_tokens`) filters by `req.user.id`. Exception: the admin-only `GET /api/users` reads everyone's latest `progress` for the "Watching now" status (Dean, 9 Dec 2026).
 - SQL always uses `?` placeholders; never build SQL strings from input.
