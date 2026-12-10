@@ -87,7 +87,7 @@ const HeaderSearch = forwardRef(function HeaderSearch(props, ref) {
   };
 
   return (
-    <form ref={boxRef} onSubmit={submit} className="relative ml-auto w-full max-w-xs" role="search">
+    <form ref={boxRef} onSubmit={submit} className="ml-auto w-full max-w-xs sm:relative" role="search">
       <input
         ref={inputRef}
         value={q}
@@ -106,7 +106,7 @@ const HeaderSearch = forwardRef(function HeaderSearch(props, ref) {
         <div
           id="header-search-list"
           role="listbox"
-          className="absolute right-0 top-full z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-lg bg-neutral-900 shadow-xl shadow-black/50 ring-1 ring-white/10"
+          className="absolute inset-x-3 top-full z-40 overflow-hidden sm:inset-x-auto sm:right-0 sm:mt-2 sm:w-[22rem] rounded-lg bg-neutral-900 shadow-xl shadow-black/50 ring-1 ring-white/10"
         >
           {results.length === 0 && (
             <p className="px-3 py-3 text-sm text-neutral-500">

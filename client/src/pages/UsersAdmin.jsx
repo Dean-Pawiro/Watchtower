@@ -308,7 +308,7 @@ function Users({ me, tick, onChange }) {
                     {u.linked.length > 0 && <span>Linked {u.linked.map((p) => (p === 'anilist' ? 'AniList' : 'Trakt')).join(', ')}</span>}
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex basis-full flex-wrap gap-1.5 sm:basis-auto">
                   <button disabled={busy} onClick={() => { setResetFor(u); setNewPassword(''); }} className={ghost}>
                     <KeyRound size={12} /> Password
                   </button>

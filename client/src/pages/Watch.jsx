@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, ArrowRight, AudioLines, Check, ListVideo, ChevronLeft, ChevronRight, Info, Keyboard, RotateCcw, SkipForward, Timer } from 'lucide-react';
+import { ArrowLeft, ArrowRight, AudioLines, Check, ListVideo, ChevronLeft, ChevronRight, Info, Keyboard, Maximize, RotateCcw, SkipForward, Timer } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useTracking } from '../lib/useTracking.js';
 import { playersFor, playerById, fallbackPlayer } from '../players/index.js';
@@ -41,12 +41,16 @@ export default function Watch() {
   const [audio, setAudio] = useState('sub');
   const frameBox = useRef(null);
   const frameRef = useRef(null);
+  const loadedTitle = useRef(null); // `${type}/${id}` of the data on screen
 
   const ep = season !== undefined ? { season, episode } : null;
 
   useEffect(() => {
     const ctrl = new AbortController();
-    setState({ loading: true, error: '', data: null });
+    // Another episode of the same title keeps the page (and the player box) on screen
+    // while it loads, so fullscreen survives auto-next.
+    const sameTitle = loadedTitle.current === `${type}/${id}`;
+    setState((s) => ({ loading: true, error: '', data: sameTitle ? s.data : null }));
     setNext(null);
     setEnded(false);
     setNextDismissed(false);
@@ -56,6 +60,7 @@ export default function Watch() {
     setRestarts(0);
     api.watch(type, id, ep, { signal: ctrl.signal }).then(
       (data) => {
+        loadedTitle.current = `${type}/${id}`;
         setState({ loading: false, error: '', data });
         setSkip(data.skip || []);
       },
@@ -206,20 +211,34 @@ export default function Watch() {
     [navigate, type, id],
   );
 
+  // Fullscreen is our player box, not the player's own frame: the frame is replaced
+  // for every episode, which would drop out of fullscreen. When the player's own
+  // fullscreen button is used, the box takes over (the click inside the frame
+  // counts as a user action for this page too, in Chrome and Edge).
+  const toggleFullscreen = useCallback(() => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else frameBox.current?.requestFullscreen?.().catch(() => {});
+  }, []);
+  useEffect(() => {
+    const onChange = () => {
+      const fs = document.fullscreenElement;
+      if (fs && fs === frameRef.current && frameBox.current) frameBox.current.requestFullscreen().catch(() => {});
+    };
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+
   const upNextRef = target?.next;
   useHotkeys(
     {
-      f: () => {
-        if (document.fullscreenElement) document.exitFullscreen();
-        else frameBox.current?.requestFullscreen?.();
-      },
+      f: toggleFullscreen,
       n: () => (upNextRef ? goTo(upNextRef) : false),
       s: () => (activeSkip ? doSkip(activeSkip) : false),
     },
     source?.kind === 'iframe',
   );
 
-  if (state.loading) return <div className="grid min-h-[70vh] place-items-center text-neutral-500">Loading…</div>;
+  if (state.loading && !state.data) return <div className="grid min-h-[70vh] place-items-center text-neutral-500">Loading…</div>;
   if (state.error) return <p className="p-8 text-red-400">{state.error}</p>;
 
   const title = media.title;
@@ -264,8 +283,11 @@ export default function Watch() {
       {source?.kind === 'iframe' && (
         <div
           ref={frameBox}
-          className={`relative aspect-video w-full overflow-hidden rounded-lg bg-black ${series ? '' : 'mx-auto max-w-[calc((100vh-8rem)*16/9)]'}`}
+          className={`relative aspect-video w-full overflow-hidden rounded-lg bg-black [&:fullscreen]:rounded-none ${series ? '' : 'mx-auto max-w-[calc((100vh-8rem)*16/9)]'}`}
         >
+          {state.loading ? (
+            <div className="absolute inset-0 grid place-items-center text-neutral-500">Loading…</div>
+          ) : (
           <iframe
             key={`${source.src}#${restarts}`}
             src={source.src}
@@ -278,6 +300,17 @@ export default function Watch() {
             ref={frameRef}
             onLoad={() => frameRef.current && player?.attach?.(frameRef.current, { startAt: jumpTo ?? startAt })}
           />
+          )}
+          {nextUp && (
+            <NextUpCard
+              key={counting ? 'counting' : 'waiting'}
+              label={epLabel(media.type, nextUp.season, nextUp.episode)}
+              title={nextUpTitle}
+              counting={counting}
+              onPlay={() => goTo(nextUp)}
+              onCancel={() => setNextDismissed(true)}
+            />
+          )}
           {activeSkip && (
             <button
               onClick={() => doSkip(activeSkip)}
@@ -304,16 +337,6 @@ export default function Watch() {
         </div>
       )}
 
-      {nextUp && (
-        <NextUpCard
-          key={counting ? 'counting' : 'waiting'}
-          label={epLabel(media.type, nextUp.season, nextUp.episode)}
-          title={nextUpTitle}
-          counting={counting}
-          onPlay={() => goTo(nextUp)}
-          onCancel={() => setNextDismissed(true)}
-        />
-      )}
     </div>
   );
 
@@ -403,6 +426,15 @@ export default function Watch() {
         <span className="inline-flex items-center gap-1 px-1 text-emerald-400">
           <Check size={16} /> Watched
         </span>
+      )}
+      {source?.kind === 'iframe' && (
+        <button
+          onClick={toggleFullscreen}
+          title="Fullscreen (F). Stays fullscreen when the next episode starts."
+          className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 ring-1 ring-white/15 hover:ring-white/40"
+        >
+          <Maximize size={14} /> Fullscreen
+        </button>
       )}
       {canRestart && (
         <button onClick={startOver} className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 ring-1 ring-white/15 hover:ring-white/40">
