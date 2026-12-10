@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { Check, CheckCheck, Circle, ListChecks, Play } from 'lucide-react';
 import { api } from '../lib/api.js';
+import ScrollStrip from './ScrollStrip.jsx';
 
 function ProgressBar({ p }) {
   if (!p) return null;
@@ -140,10 +141,11 @@ function TvSeasons({ media, byEpisode, onChange }) {
 
   return (
     <div>
-      <div className="scrollbar-none -mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1">
+      <ScrollStrip activeKey={season} className="-mx-1 mb-4">
         {seasons.map((s) => (
           <button
             key={s.season_number}
+            data-active={s.season_number === season}
             onClick={() => setSeason(s.season_number)}
             className={`shrink-0 rounded-full px-3 py-1 text-sm ring-1 ${
               s.season_number === season ? 'bg-white text-black ring-white' : 'text-neutral-300 ring-white/15 hover:ring-white/40'
@@ -152,7 +154,7 @@ function TvSeasons({ media, byEpisode, onChange }) {
             {s.name}
           </button>
         ))}
-      </div>
+      </ScrollStrip>
 
       {data && !isSpecials && (
         <div className="mb-4 flex justify-end">
