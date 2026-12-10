@@ -14,6 +14,14 @@ export function AuthProvider({ children }) {
   // credentials: { user_id, pin } | { user_id, password } | { username, password }
   const login = useCallback(async (credentials) => {
     const r = await api.login(credentials);
+    // The sign-in only sticks if the browser keeps our session cookie. Some block it
+    // (cookie settings, privacy extensions); without this check they got a black page.
+    const check = await api.me().catch(() => null);
+    if (!check?.user) {
+      throw new Error(
+        'Your browser didn\'t keep the sign-in. Allow cookies for this site (the icon left of the address, then Cookies and site data), turn off ad or privacy blockers for it, and try again.',
+      );
+    }
     setUser(r.user);
   }, []);
 
