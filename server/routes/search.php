@@ -30,16 +30,32 @@ function tmdb_is_anilist_duplicate(array $r, array $anime): bool
     return false;
 }
 
-// GET /api/search?q= — combined TMDB + AniList search
+// Pages of results per request: TMDB gives 20 per page, so each of our pages is two of theirs.
+const SEARCH_TMDB_PAGES = 2;
+const SEARCH_MAX_PAGE = 10;
+
+// GET /api/search?q=&type=all|movie|tv|anime&page=1 — combined TMDB + AniList search.
+// With a type, only the matching source is asked (TMDB's movie or series search, or
+// AniList), so the best matches of that type come first. `more`: another page exists.
 $router->get('/search', function (array $params, array $user) {
     $q = is_string($_GET['q'] ?? null) ? str_cut(trim($_GET['q']), 100) : '';
-    if (strlen($q) < 2) json_response(['query' => $q, 'results' => [], 'errors' => []]);
+    $type = in_array($_GET['type'] ?? '', ['movie', 'tv', 'anime'], true) ? $_GET['type'] : 'all';
+    $page = max(1, min(SEARCH_MAX_PAGE, (int) ($_GET['page'] ?? 1)));
+    if (strlen($q) < 2) json_response(['query' => $q, 'results' => [], 'errors' => [], 'more' => false]);
 
     $errors = [];
     $tmdbRaw = [];
+    $more = false;
     try {
-        foreach (tmdb_search_multi($q)['results'] ?? [] as $r) {
-            if (in_array($r['media_type'] ?? '', ['movie', 'tv'], true)) $tmdbRaw[] = $r;
+        if ($type !== 'anime') {
+            for ($p = ($page - 1) * SEARCH_TMDB_PAGES + 1, $last = $page * SEARCH_TMDB_PAGES; $p <= $last; $p++) {
+                $data = tmdb_search($type, $q, $p);
+                foreach ($data['results'] ?? [] as $r) {
+                    if (in_array($r['media_type'] ?? '', ['movie', 'tv'], true)) $tmdbRaw[] = $r;
+                }
+                $more = ($data['total_pages'] ?? 1) > $p;
+                if (!$more) break;
+            }
         }
     } catch (Throwable $e) {
         error_log('[search] tmdb: ' . $e->getMessage());
@@ -48,18 +64,23 @@ $router->get('/search', function (array $params, array $user) {
 
     $animeRaw = [];
     try {
-        $animeRaw = anilist_search($q)['Page']['media'] ?? [];
+        // Asked for every type: under Movies or TV the AniList results aren't shown,
+        // but they still tell which TMDB results are anime that AniList has.
+        $found = anilist_search($q, $page)['Page'] ?? [];
+        $animeRaw = $found['media'] ?? [];
+        if ($type === 'all' || $type === 'anime') $more = $more || !empty($found['pageInfo']['hasNextPage']);
     } catch (Throwable $e) {
         error_log('[search] anilist: ' . $e->getMessage());
-        $errors[] = ['source' => 'anilist', 'message' => 'AniList search failed'];
+        if ($type === 'all' || $type === 'anime') $errors[] = ['source' => 'anilist', 'message' => 'AniList search failed'];
     }
 
-    if (count($errors) === 2) throw new HttpError(502, 'Search is unavailable right now');
+    $asked = ($type !== 'anime' ? 1 : 0) + ($type === 'all' || $type === 'anime' ? 1 : 0);
+    if (count($errors) === $asked) throw new HttpError(502, 'Search is unavailable right now');
 
     // An anime is often on both TMDB (as a series or film) and AniList: keep only the
     // AniList one (anime players, episode numbering and AniList sync use it).
     $tmdb = array_map('from_tmdb_result', array_values(array_filter($tmdbRaw, fn ($r) => !tmdb_is_anilist_duplicate($r, $animeRaw))));
-    $anime = array_map('from_anilist_result', $animeRaw);
+    $anime = $type === 'all' || $type === 'anime' ? array_map('from_anilist_result', $animeRaw) : [];
 
     // Alternate the two ranked lists so both sources stay near the top.
     $results = [];
@@ -67,5 +88,6 @@ $router->get('/search', function (array $params, array $user) {
         if (isset($tmdb[$i])) $results[] = $tmdb[$i];
         if (isset($anime[$i])) $results[] = $anime[$i];
     }
-    json_response(['query' => $q, 'results' => with_status($user['id'], $results), 'errors' => $errors]);
+    json_response(['query' => $q, 'results' => with_status($user['id'], $results), 'errors' => $errors,
+        'more' => $more && $page < SEARCH_MAX_PAGE]);
 });

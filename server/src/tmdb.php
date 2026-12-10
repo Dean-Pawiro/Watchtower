@@ -49,9 +49,27 @@ function tmdb_get(string $path, array $params, int $ttl): array
 
 function tmdb_search_multi(string $q): array
 {
+    return tmdb_search('all', $q, 1);
+}
+
+/**
+ * One TMDB search page: $type 'all' (movies, series and people mixed), 'movie' or 'tv'.
+ * Every result gets media_type. While TMDB is down, Trakt stands in for page 1.
+ */
+function tmdb_search(string $type, string $q, int $page): array
+{
+    $path = ['all' => '/search/multi', 'movie' => '/search/movie', 'tv' => '/search/tv'][$type] ?? '/search/multi';
     return with_trakt_fallback(
-        fn () => tmdb_get('/search/multi', ['query' => $q, 'include_adult' => 'false', 'page' => 1], TTL['search']),
-        fn () => trakt_search_as_tmdb($q),
+        function () use ($path, $type, $q, $page) {
+            $data = tmdb_get($path, ['query' => $q, 'include_adult' => 'false', 'page' => $page], TTL['search']);
+            if ($type !== 'all') foreach ($data['results'] as &$r) $r['media_type'] = $type;
+            return $data;
+        },
+        function () use ($type, $q, $page) {
+            $results = $page === 1 ? trakt_search_as_tmdb($q)['results'] : [];
+            if ($type !== 'all') $results = array_values(array_filter($results, fn ($r) => $r['media_type'] === $type));
+            return ['results' => $results, 'total_pages' => 1];
+        },
     );
 }
 

@@ -32,6 +32,8 @@ function TextSearch({ params, setParams }) {
   const minRating = params.get('min_rating') || '';
   const [input, setInput] = useState(q);
   const [state, setState] = useState({ loading: false, data: null, error: '' });
+  const [page, setPage] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   const set = (k, v, defaultValue = '') => {
     const next = new URLSearchParams(params);
@@ -51,19 +53,41 @@ function TextSearch({ params, setParams }) {
     return () => clearTimeout(t);
   }, [input]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A type asks only its own source (TMDB movie or series search, or AniList), so its
+  // best matches come first; "More results" adds the next page.
   useEffect(() => {
+    setPage(1);
     if (q.length < 2) {
       setState({ loading: false, data: null, error: '' });
       return undefined;
     }
     const ctrl = new AbortController();
     setState((s) => ({ ...s, loading: true, error: '' }));
-    api.search(q, { signal: ctrl.signal }).then(
+    api.search(q, { type }, { signal: ctrl.signal }).then(
       (data) => setState({ loading: false, data, error: '' }),
       (err) => err.name !== 'AbortError' && setState({ loading: false, data: null, error: err.message }),
     );
     return () => ctrl.abort();
-  }, [q]);
+  }, [q, type]);
+
+  const loadMore = async () => {
+    const next = page + 1;
+    setLoadingMore(true);
+    try {
+      const data = await api.search(q, { type, page: next });
+      setState((s) => {
+        if (!s.data) return s;
+        const seen = new Set(s.data.results.map((r) => `${r.type}-${r.id}`));
+        const added = data.results.filter((r) => !seen.has(`${r.type}-${r.id}`));
+        return { ...s, data: { ...s.data, results: [...s.data.results, ...added], more: data.more } };
+      });
+      setPage(next);
+    } catch (err) {
+      setState((s) => ({ ...s, error: err.message }));
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const all = state.data?.results || [];
   const results = all
@@ -164,6 +188,17 @@ function TextSearch({ params, setParams }) {
           <PosterCard key={`${item.type}-${item.id}`} item={item} />
         ))}
       </div>
+      {state.data?.more && (
+        <div className="flex justify-center pt-4">
+          <button
+            onClick={loadMore}
+            disabled={loadingMore}
+            className="rounded-md bg-white/10 px-5 py-2 text-sm font-medium ring-1 ring-white/15 hover:bg-white/15 disabled:opacity-50"
+          >
+            {loadingMore ? 'Loading…' : 'More results'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -23,8 +23,9 @@ function anilist_query(string $name, string $query, array $variables, int $ttl):
 }
 
 const ANILIST_SEARCH = <<<'GQL'
-query ($search: String) {
-  Page(page: 1, perPage: 20) {
+query ($search: String, $page: Int) {
+  Page(page: $page, perPage: 20) {
+    pageInfo { hasNextPage }
     media(search: $search, type: ANIME, isAdult: false, sort: SEARCH_MATCH) {
       id
       title { userPreferred english romaji native }
@@ -90,9 +91,9 @@ query ($id: Int) {
 }
 GQL;
 
-function anilist_search(string $q): array
+function anilist_search(string $q, int $page = 1): array
 {
-    return anilist_query('search.v2', ANILIST_SEARCH, ['search' => $q], TTL['search']);
+    return anilist_query('search.v3', ANILIST_SEARCH, ['search' => $q, 'page' => $page], TTL['search']);
 }
 
 function anilist_anime(int $id): array

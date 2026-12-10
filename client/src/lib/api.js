@@ -53,7 +53,8 @@ export const api = {
     return data;
   },
 
-  search: (q, opts) => request('GET', `/search?q=${encodeURIComponent(q)}`, undefined, opts),
+  search: (q, { type = 'all', page = 1 } = {}, opts) =>
+    request('GET', `/search?${new URLSearchParams({ q, type, page: String(page) })}`, undefined, opts),
   media: (type, id, opts) => request('GET', `/media/${type}/${id}`, undefined, opts),
   animeSeasons: (id, opts) => request('GET', `/media/anime/${id}/seasons`, undefined, opts),
   season: (tvId, season, opts) => request('GET', `/media/tv/${tvId}/season/${season}`, undefined, opts),
