@@ -160,8 +160,33 @@ export default function UsersAdmin() {
   );
 }
 
+// Sort choices for the Users list; the pick is remembered in this browser.
+const USER_SORTS = [
+  ['added', 'Date added'],
+  ['name', 'Name A-Z'],
+  ['active', 'Last active'],
+  ['signin', 'Last sign-in'],
+];
+const USER_SORT_KEY = 'wt.usersSort';
+const time = (d) => (d ? new Date(d.replace(' ', 'T')).getTime() || 0 : 0);
+const USER_SORTERS = {
+  added: (a, b) => time(a.created_at) - time(b.created_at) || a.id - b.id,
+  name: (a, b) => a.display_name.localeCompare(b.display_name, undefined, { sensitivity: 'base' }),
+  // online first, then most recently seen; never signed in last
+  active: (a, b) => (b.online - a.online) || (a.seen_ago ?? Infinity) - (b.seen_ago ?? Infinity),
+  signin: (a, b) => time(b.last_login_at) - time(a.last_login_at),
+};
+
 function Users({ me, tick, onChange }) {
   const [users, setUsers] = useState(null);
+  const [sort, setSort] = useState(() => {
+    const saved = localStorage.getItem(USER_SORT_KEY);
+    return USER_SORTERS[saved] ? saved : 'added';
+  });
+  const pickSort = (v) => {
+    setSort(v);
+    localStorage.setItem(USER_SORT_KEY, v);
+  };
   const [backup, setBackup] = useState(null);
   const [form, setForm] = useState({ username: '', display_name: '', password: '', is_admin: false });
   const [resetFor, setResetFor] = useState(null);
@@ -227,10 +252,23 @@ function Users({ me, tick, onChange }) {
   };
 
   return (
-    <Section title="Users" description="Everyone on the &quot;Who's watching?&quot; screen. Only admins add or remove users; each person sets their own nickname, picture and PIN.">
+    <Section
+      title="Users"
+      description="Everyone on the &quot;Who's watching?&quot; screen. Only admins add or remove users; each person sets their own nickname, picture and PIN."
+      actions={
+        <select
+          value={sort}
+          onChange={(e) => pickSort(e.target.value)}
+          aria-label="Sort users"
+          className="shrink-0 rounded-md bg-neutral-900 px-2.5 py-1.5 text-sm ring-1 ring-white/10 focus:outline-none focus:ring-white/30"
+        >
+          {USER_SORTS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+        </select>
+      }
+    >
       {users && (
         <ul className="divide-y divide-white/5 rounded-md ring-1 ring-white/10">
-          {users.map((u) => (
+          {[...users].sort(USER_SORTERS[sort]).map((u) => (
             <li key={u.id} className="px-3 py-3 text-sm">
               <div className="flex flex-wrap items-center gap-3">
                 <div className="relative shrink-0" title={u.online ? 'Online now' : u.seen_ago != null ? `Last active ${agoSec(u.seen_ago)}` : 'Not signed in'}>
