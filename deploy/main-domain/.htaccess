@@ -1,0 +1,28 @@
+# The main domain (example.com, public_html/): nothing lives here. Requests to
+# example.com and www.example.com get a 404 and may never be indexed; only
+# robots.txt is readable. The main domain is matched as any host of the form
+# name.tld or www.name.tld, so no domain is written here (a two-part TLD such as
+# .co.uk would need its own pattern).
+#
+# Subdomains are served from folders inside public_html (watchtower/,
+# invoices/, ...), and Apache applies this file to those folders too. So every
+# rule below is limited to the main host name: subdomains behave exactly as if
+# this file weren't here, apart from the two safe defaults at the top.
+
+# Safe for every folder: no directory listings, no dot files (.env, .git, ...)
+Options -Indexes
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+
+# Main domain only: never in search results, archives or AI answers
+SetEnvIfNoCase Host ^(www\.)?[^.]+\.[^.]+$ WT_MAIN_DOMAIN
+<IfModule mod_headers.c>
+  Header always set X-Robots-Tag "noindex, nofollow, noarchive, nosnippet, noimageindex" env=WT_MAIN_DOMAIN
+</IfModule>
+
+# Main domain only: everything except robots.txt is a 404
+RewriteEngine On
+RewriteCond %{HTTP_HOST} ^(www\.)?[^.]+\.[^.]+$ [NC]
+RewriteCond %{REQUEST_URI} !^/robots\.txt$
+RewriteRule ^ - [R=404,L]

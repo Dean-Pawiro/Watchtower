@@ -1,0 +1,14 @@
+node_modules/
+.env
+.env.*
+!.env.example
+backups/
+dist/
+*.log
+.DS_Store
+server/storage/
+release/
+client/src/players/sources/*
+!client/src/players/sources/README.md
+docs/BUILD_PLAN.md
+docs/*.pdf

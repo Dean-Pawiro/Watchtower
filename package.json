@@ -1,0 +1,23 @@
+{
+  "name": "watchtower",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,client,sync -c cyan,magenta,yellow \"npm run api\" \"npm run dev -w client\" \"npm run sync:watch\"",
+    "dev:lan": "concurrently -k -n api,client,sync -c cyan,magenta,yellow \"npm run api\" \"npm run dev -w client -- --host 0.0.0.0\" \"npm run sync:watch\"",
+    "api": "node tools/php.mjs -S 127.0.0.1:4000 server/index.php",
+    "migrate": "node tools/php.mjs server/bin/migrate.php",
+    "user:create": "node tools/php.mjs server/bin/create-user.php",
+    "build": "npm run build -w client",
+    "sync": "node tools/php.mjs server/bin/sync.php",
+    "sync:watch": "node tools/php.mjs server/bin/sync.php --loop",
+    "unlock": "node tools/php.mjs server/bin/unlock.php",
+    "backup": "node tools/php.mjs server/bin/backup.php"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.0"
+  }
+}

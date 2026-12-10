@@ -1,0 +1,3 @@
+# example.com: nothing to crawl, for anyone.
+User-agent: *
+Disallow: /

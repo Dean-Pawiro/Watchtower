@@ -1,0 +1,30 @@
+# Upload this folder as /api next to the built client (see README).
+# Only index.php is reachable from the web.
+
+Options -Indexes
+
+<FilesMatch "^\.|\.(sql|md|env|json|lock)$">
+  Require all denied
+</FilesMatch>
+
+# Never in search results or AI answers (Dean, 9 Dec 2026)
+<IfModule mod_headers.c>
+  Header always set X-Robots-Tag "noindex, nofollow, noarchive, nosnippet, noimageindex"
+</IfModule>
+
+RewriteEngine On
+# Only answer on the app's own subdomain (watchtower.example.com), never as
+# example.com/watchtower/ (the folder sits inside the main domain's public_html).
+# The main domain is any host of the form name.tld or www.name.tld, so no domain
+# is written here. (A two-part TLD such as .co.uk would need its own pattern.)
+RewriteCond %{HTTP_HOST} ^(www\.)?[^.]+\.[^.]+$ [NC]
+RewriteRule ^ - [R=404,L]
+
+# AI crawlers get 403 even if they ignore robots.txt. Claude-User (a person
+# asking Claude to open a page) is not on this list.
+RewriteCond %{HTTP_USER_AGENT} (GPTBot|ChatGPT-User|OAI-SearchBot|ClaudeBot|Claude-SearchBot|anthropic-ai|CCBot|PerplexityBot|Perplexity-User|Bytespider|Amazonbot|meta-externalagent|Meta-ExternalFetcher|FacebookBot|cohere-ai|cohere-training-data-crawler|MistralAI-User|DuckAssistBot|AI2Bot|Diffbot|YouBot|Timpibot|ImagesiftBot|Omgilibot|PetalBot|img2dataset) [NC]
+RewriteRule ^ - [F,L]
+
+RewriteRule ^(src|routes|bin|db|storage)(/|$) - [F,L]
+RewriteRule ^index\.php$ - [L]
+RewriteRule ^ index.php [L,QSA]

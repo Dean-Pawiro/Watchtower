@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+@theme {
+  --color-accent: #e50914;
+}
+
+html, body, #root { min-height: 100%; }
+body { @apply bg-neutral-950 text-neutral-100 antialiased; }
+.scrollbar-none { scrollbar-width: none; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* reCAPTCHA v3: the badge is hidden; the login screens show Google's notice instead */
+.grecaptcha-badge {
+  visibility: hidden;
+}

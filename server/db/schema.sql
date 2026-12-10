@@ -1,0 +1,11 @@
+-- Reference copy of the full schema, as in the build plan.
+-- Do not run this against a live database: use `php bin/migrate.php`, which applies
+-- db/migrations/ in order and records them in schema_migrations.
+--
+-- One-time setup in phpMyAdmin (as root):
+--   CREATE DATABASE IF NOT EXISTS watch_library
+--     CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+--   CREATE USER 'watchtower'@'localhost' IDENTIFIED BY '<password>';
+--   GRANT ALL PRIVILEGES ON watch_library.* TO 'watchtower'@'localhost';
+--
+-- Tables: see migrations/*.sql

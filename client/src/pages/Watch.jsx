@@ -1,0 +1,498 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { ArrowLeft, ArrowRight, AudioLines, Check, ListVideo, ChevronLeft, ChevronRight, Info, Keyboard, RotateCcw, SkipForward, Timer } from 'lucide-react';
+import { api } from '../lib/api.js';
+import { useTracking } from '../lib/useTracking.js';
+import { playersFor, playerById, fallbackPlayer } from '../players/index.js';
+import NextUpCard from '../components/NextUpCard.jsx';
+import SkipEditor from '../components/SkipEditor.jsx';
+import { useHotkeys } from '../lib/useHotkeys.js';
+import EpisodePanel, { AnimeSeasons } from '../components/EpisodePanel.jsx';
+import { MediaInfo, EpisodeInfo, Related, MoreLikeThis } from '../components/WatchInfo.jsx';
+
+const epLabel = (type, s, e) => (type === 'tv' ? `S${s} · E${e}` : type === 'anime' ? `Episode ${e}` : '');
+
+export default function Watch() {
+  const { type, id, season, episode } = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  // Opened by auto-play or the Next button: start the player right away
+  const autoStart = location.state?.autoplay === true;
+  const [state, setState] = useState({ loading: true, error: '', data: null });
+  // Source choice per title: 'auto' (try players in order) or a player id, kept in
+  // localStorage. Auto also remembers which player last played this title.
+  const titleKey = `${type}:${id}`;
+  const [choice, setChoice] = useState('auto');
+  const [autoIndex, setAutoIndex] = useState(0);
+  const [notice, setNotice] = useState('');
+  const [moved, setMoved] = useState(false); // the position changed: something is playing
+  const [stuckHint, setStuckHint] = useState(false);
+  const [next, setNext] = useState(null); // { season, episode } once watched
+  const [ended, setEnded] = useState(false); // the episode reached its end
+  const [nextDismissed, setNextDismissed] = useState(false);
+  const [autoNext, setAutoNext] = useState(() => localStorage.getItem('wt.autoplay') !== 'off');
+  const [watchedNow, setWatchedNow] = useState(false);
+  const [position, setPosition] = useState(0); // seconds, from the player's timeupdate
+  const [jumpTo, setJumpTo] = useState(null); // a skip reloads the player at this second
+  const [skip, setSkip] = useState([]);
+  const [editSkip, setEditSkip] = useState(false);
+  const [restarts, setRestarts] = useState(0); // "Start over" presses on this episode
+  // Anime audio per title: 'sub' (default) or 'dub'; dub limits the sources to players that have it
+  const [audio, setAudio] = useState('sub');
+  const frameBox = useRef(null);
+  const frameRef = useRef(null);
+
+  const ep = season !== undefined ? { season, episode } : null;
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    setState({ loading: true, error: '', data: null });
+    setNext(null);
+    setEnded(false);
+    setNextDismissed(false);
+    setWatchedNow(false);
+    setPosition(0);
+    setJumpTo(null);
+    setRestarts(0);
+    api.watch(type, id, ep, { signal: ctrl.signal }).then(
+      (data) => {
+        setState({ loading: false, error: '', data });
+        setSkip(data.skip || []);
+      },
+      (err) => err.name !== 'AbortError' && setState({ loading: false, error: err.message, data: null }),
+    );
+    return () => ctrl.abort();
+  }, [type, id, season, episode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const data = state.data;
+  const media = data?.media;
+  const target = data?.target;
+  const startAt = restarts ? 0 : target?.start_at || 0;
+
+  useEffect(() => {
+    setAudio(localStorage.getItem(`wt.audio.${titleKey}`) === 'dub' ? 'dub' : 'sub');
+  }, [titleKey]);
+  const dub = media?.type === 'anime' && audio === 'dub';
+
+  const candidates = useMemo(() => (media ? playersFor(media).filter((p) => !dub || p.dub) : []), [media, dub]);
+
+  // New title: restore its saved choice, and start Auto at the player that worked last time
+  useEffect(() => {
+    if (!candidates.length) return;
+    setChoice(localStorage.getItem(`wt.player.${titleKey}`) || 'auto');
+    const ok = localStorage.getItem(`wt.player.ok.${titleKey}`);
+    setAutoIndex(Math.max(0, candidates.findIndex((p) => p.id === ok)));
+    setNotice('');
+  }, [titleKey, candidates]);
+
+  const player = useMemo(() => {
+    if (!media) return null;
+    if (choice === 'external') return fallbackPlayer;
+    if (choice !== 'auto') {
+      const p = playerById(choice);
+      if (p?.supports(media) && candidates.includes(p)) return p;
+    }
+    return candidates[autoIndex] || candidates[0] || fallbackPlayer;
+  }, [media, choice, candidates, autoIndex]);
+
+  // Not playing after a while? Offer the next player. Detecting a stuck player
+  // automatically needs the browser to report taps into the frame, which phones
+  // often don't, so this button is the dependable way out.
+  const nextCandidate = candidates[candidates.indexOf(player) + 1] || null;
+  const tryNext = () => {
+    if (!nextCandidate) return;
+    setNotice('');
+    if (choice === 'auto') setAutoIndex(candidates.indexOf(nextCandidate));
+    else pickSource(nextCandidate.id);
+  };
+
+  const pickSource = (value) => {
+    setNotice('');
+    setJumpTo(null);
+    if (value === 'auto' || value === 'external') localStorage.removeItem(`wt.player.${titleKey}`);
+    else localStorage.setItem(`wt.player.${titleKey}`, value);
+    if (value === 'auto') setAutoIndex(0);
+    setChoice(value);
+  };
+  const source = useMemo(
+    () =>
+      player && target
+        ? player.getSource({
+            media,
+            season: target.season,
+            episode: target.episode,
+            startAt: jumpTo ?? startAt,
+            autoplay: jumpTo !== null || autoStart || restarts > 0,
+            audio: dub ? 'dub' : 'sub',
+          })
+        : null,
+    [player, media, target, jumpTo, autoStart, startAt, restarts, dub],
+  );
+  useEffect(() => {
+    setStuckHint(false);
+    if (!source?.src || source.kind !== 'iframe') return undefined;
+    const t = setTimeout(() => setStuckHint(true), 12000);
+    return () => clearTimeout(t);
+  }, [source?.src, source?.kind]);
+
+  const setUserState = useCallback(
+    (u) => setState((st) => (st.data ? { ...st, data: { ...st.data, state: { ...st.data.state, ...u } } } : st)),
+    [],
+  );
+
+  const onWatched = useCallback((r) => {
+    setWatchedNow(true);
+    if (r.progress || r.library) setUserState({ ...(r.progress && { progress: r.progress }), ...(r.library !== undefined && { library: r.library }) });
+    if (r.next) setNext(r.next);
+  }, [setUserState]);
+
+  const trackTarget = useMemo(() => (target && restarts ? { ...target, start_at: 0, restart: restarts } : target), [target, restarts]);
+  useTracking({ player, media, target: trackTarget, threshold: data?.threshold ?? 0.9, onWatched });
+
+  // Our own copy of the position (skip buttons, skip editor's "Now"); remembers a
+  // player that really plays; on a player error, Auto moves to the next one.
+  useEffect(() => {
+    if (!player?.tracksProgress) return undefined;
+    let remembered = false;
+    let first = null; // a player's first report can be stored history, not playback
+    setMoved(false);
+    return player.listen({
+      onProgress: (pos, dur) => {
+        setPosition(pos);
+        // not every player sends "ended"; the last 2 s count as the end too
+        if (dur > 0 && pos >= dur - 2) setEnded(true);
+        if (first === null) first = pos;
+        else if (pos !== first) setMoved(true);
+        if (pos > 1 && !remembered) {
+          remembered = true;
+          localStorage.setItem(`wt.player.ok.${titleKey}`, player.id);
+        }
+      },
+      onEnded: () => setEnded(true),
+      onError: (reason) => {
+        const i = candidates.indexOf(player);
+        const nextPlayer = choice === 'auto' && i >= 0 ? candidates[i + 1] : null;
+        if (nextPlayer) {
+          setNotice(`${player.name} couldn't play this (${reason}). Switched to ${nextPlayer.name}.`);
+          setAutoIndex(i + 1);
+        } else {
+          setNotice(`${player.name} couldn't play this (${reason}). Try another source.`);
+        }
+      },
+    });
+  }, [player, candidates, choice, titleKey]);
+
+  const activeSkip = media?.type !== 'movie' && player?.resumes !== false ? skip.find((s) => position >= s.start && position < s.end - 1) : null;
+  const doSkip = useCallback((s) => {
+    setPosition(s.end);
+    setJumpTo(s.end);
+  }, []);
+
+  // Embedded players can't be sandboxed, and their ads may try to redirect the
+  // whole tab. Ask before the page unloads while a player frame is showing.
+  // In-app navigation (React Router) is not affected.
+  useEffect(() => {
+    if (source?.kind !== 'iframe') return undefined;
+    const guard = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', guard);
+    return () => window.removeEventListener('beforeunload', guard);
+  }, [source?.kind]);
+
+  const goTo = useCallback(
+    (n) => navigate(`/watch/${type}/${id}/${n.season}/${n.episode}`, { state: { autoplay: true } }),
+    [navigate, type, id],
+  );
+
+  const upNextRef = target?.next;
+  useHotkeys(
+    {
+      f: () => {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else frameBox.current?.requestFullscreen?.();
+      },
+      n: () => (upNextRef ? goTo(upNextRef) : false),
+      s: () => (activeSkip ? doSkip(activeSkip) : false),
+    },
+    source?.kind === 'iframe',
+  );
+
+  if (state.loading) return <div className="grid min-h-[70vh] place-items-center text-neutral-500">Loading…</div>;
+  if (state.error) return <p className="p-8 text-red-400">{state.error}</p>;
+
+  const title = media.title;
+  const mediaId = media.type === 'anime' ? media.anilist_id : media.tmdb_id;
+  const detailHref = `/title/${media.type}/${mediaId}`;
+  const upNext = target.next;
+  const series = media.type !== 'movie';
+  const prev = series && target.episode > 1 ? { season: target.season, episode: target.episode - 1 } : null;
+  const userState = data.state || { library: null, progress: [] };
+  const watched = watchedNow || target.watched;
+  // Up-next card: offered once the episode counts as watched (90%), counts down
+  // to the next episode only when it has really ended and auto-play is on.
+  const nextEp = series ? next || target.next : null;
+  const nextUp = nextEp && !nextDismissed && (ended || next) ? nextEp : null;
+  const counting = Boolean(nextUp && ended && autoNext);
+  const nextUpTitle = nextUp && media.type === 'anime' ? media.episode_info?.[nextUp.episode]?.title : null;
+  const toggleAutoNext = () => {
+    const v = !autoNext;
+    setAutoNext(v);
+    localStorage.setItem('wt.autoplay', v ? 'on' : 'off');
+  };
+  const startOver = () => {
+    setJumpTo(null);
+    setPosition(0);
+    setEnded(false);
+    setNextDismissed(false);
+    setRestarts((n) => n + 1);
+  };
+  const pickAudio = (v) => {
+    if (v === audio) return;
+    setNotice('');
+    setJumpTo(null);
+    localStorage.setItem(`wt.audio.${titleKey}`, v);
+    setAudio(v);
+  };
+  const canRestart = source?.kind === 'iframe' && (startAt > 0 || position > 10);
+
+  const player_ = (
+    <div className="relative">
+      {!source && <p className="rounded-lg bg-neutral-900 p-8 text-neutral-400">No player can play this title.</p>}
+
+      {source?.kind === 'iframe' && (
+        <div
+          ref={frameBox}
+          className={`relative aspect-video w-full overflow-hidden rounded-lg bg-black ${series ? '' : 'mx-auto max-w-[calc((100vh-8rem)*16/9)]'}`}
+        >
+          <iframe
+            key={`${source.src}#${restarts}`}
+            src={source.src}
+            title={`${title} player`}
+            className="absolute inset-0 h-full w-full"
+            allow={source.allow}
+            sandbox={source.sandbox}
+            allowFullScreen
+            referrerPolicy={source.referrerPolicy || 'no-referrer'}
+            ref={frameRef}
+            onLoad={() => frameRef.current && player?.attach?.(frameRef.current, { startAt: jumpTo ?? startAt })}
+          />
+          {activeSkip && (
+            <button
+              onClick={() => doSkip(activeSkip)}
+              className="absolute bottom-16 right-4 z-10 inline-flex items-center gap-2 rounded-md bg-white/95 px-4 py-2 text-sm font-semibold text-black shadow-lg hover:bg-white"
+            >
+              <SkipForward size={16} /> Skip {activeSkip.kind}
+            </button>
+          )}
+        </div>
+      )}
+
+      {source?.kind === 'link' && (
+        <div className="rounded-lg bg-neutral-900 px-6 py-16 text-center">
+          <p className="text-neutral-300">This title opens outside Watchtower.</p>
+          <a
+            href={source.src}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-4 inline-block rounded-md bg-white px-5 py-2.5 font-semibold text-black hover:bg-neutral-200"
+          >
+            {source.label || 'Open'}
+          </a>
+          <p className="mt-4 text-sm text-neutral-500">Progress isn't tracked for external links.</p>
+        </div>
+      )}
+
+      {nextUp && (
+        <NextUpCard
+          key={counting ? 'counting' : 'waiting'}
+          label={epLabel(media.type, nextUp.season, nextUp.episode)}
+          title={nextUpTitle}
+          counting={counting}
+          onPlay={() => goTo(nextUp)}
+          onCancel={() => setNextDismissed(true)}
+        />
+      )}
+    </div>
+  );
+
+  // Source picker: Auto (tries the players in order) or one player for this title
+  const pill = (active) =>
+    `rounded-full px-3 py-1 text-xs font-medium ring-1 transition ${
+      active ? 'bg-white text-black ring-white' : 'text-neutral-300 ring-white/15 hover:text-white hover:ring-white/40'
+    }`;
+  const sourceBar = (
+    <div className="space-y-2 px-1">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 inline-flex items-center gap-1.5 text-xs text-neutral-500">
+          <Info size={12} /> Source
+        </span>
+        {candidates.length > 1 && (
+          <button onClick={() => pickSource('auto')} className={pill(choice === 'auto')} aria-pressed={choice === 'auto'}>
+            Auto{choice === 'auto' && player ? ` · ${player.name}` : ''}
+          </button>
+        )}
+        {candidates.map((p) => (
+          <button
+            key={p.id}
+            onClick={() => pickSource(p.id)}
+            className={pill(choice === p.id || (candidates.length === 1 && choice === 'auto'))}
+            aria-pressed={choice === p.id}
+            title={p.resumes === false ? "Starts from the beginning: this player can't resume" : undefined}
+          >
+            {p.name}
+          </button>
+        ))}
+        <button onClick={() => pickSource('external')} className={`${pill(choice === 'external')} inline-flex items-center gap-1`}>
+          Where to watch <ArrowRight size={12} />
+        </button>
+      </div>
+      {media.type === 'anime' && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 inline-flex items-center gap-1.5 text-xs text-neutral-500">
+            <AudioLines size={12} /> Audio
+          </span>
+          {['sub', 'dub'].map((v) => (
+            <button key={v} onClick={() => pickAudio(v)} className={pill(audio === v)} aria-pressed={audio === v}>
+              {v === 'sub' ? 'Sub' : 'Dub'}
+            </button>
+          ))}
+          {dub && <span className="text-xs text-neutral-500">Not every show has a dub; Auto moves on if a source has none.</span>}
+        </div>
+      )}
+      {notice && <p className="text-xs text-amber-400">{notice}</p>}
+      {stuckHint && !moved && nextCandidate && (
+        <button
+          onClick={tryNext}
+          className="inline-flex items-center gap-1.5 rounded-md bg-white/10 px-3 py-1.5 text-xs font-medium text-white ring-1 ring-white/15 hover:bg-white/15"
+        >
+          Not playing? Try {nextCandidate.name} <ArrowRight size={12} />
+        </button>
+      )}
+      {player?.resumes === false && startAt > 0 && (
+        <p className="text-xs text-neutral-500">
+          {player.name} can't start at a position: skip to {Math.floor(target.start_at / 60)}:{String(target.start_at % 60).padStart(2, '0')} yourself.
+        </p>
+      )}
+    </div>
+  );
+
+  // Player controls that belong with the episode: prev/next, watched, skip times, fallback
+  const controls = (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      {series && (
+        <>
+          <button
+            disabled={!prev}
+            onClick={() => prev && goTo(prev)}
+            className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 ring-1 ring-white/15 hover:ring-white/40 disabled:opacity-40"
+          >
+            <ChevronLeft size={14} /> Prev
+          </button>
+          <button
+            disabled={!upNext}
+            onClick={() => upNext && goTo(upNext)}
+            className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 ring-1 ring-white/15 hover:ring-white/40 disabled:opacity-40"
+          >
+            Next <ChevronRight size={14} />
+          </button>
+        </>
+      )}
+      {watched && (
+        <span className="inline-flex items-center gap-1 px-1 text-emerald-400">
+          <Check size={16} /> Watched
+        </span>
+      )}
+      {canRestart && (
+        <button onClick={startOver} className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 ring-1 ring-white/15 hover:ring-white/40">
+          <RotateCcw size={14} /> Start over
+        </button>
+      )}
+      {startAt > 0 && !watched && (
+        <span className="px-1 text-neutral-500">
+          Resumed at {Math.floor(target.start_at / 60)}:{String(target.start_at % 60).padStart(2, '0')}
+        </span>
+      )}
+      <span className="ml-auto" />
+      {series && (
+        <button
+          onClick={toggleAutoNext}
+          role="switch"
+          aria-checked={autoNext}
+          title="Play the next episode 10 s after this one ends"
+          className="inline-flex items-center gap-1.5 text-neutral-400 hover:text-white"
+        >
+          <ListVideo size={14} /> Auto-play next
+          <span className={`relative h-4 w-7 rounded-full transition ${autoNext ? 'bg-accent' : 'bg-white/20'}`}>
+            <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${autoNext ? 'left-3.5' : 'left-0.5'}`} />
+          </span>
+        </button>
+      )}
+      {source?.kind === 'iframe' && series && (
+        <button onClick={() => setEditSkip((v) => !v)} className="inline-flex items-center gap-1.5 text-neutral-400 hover:text-white">
+          <Timer size={14} /> {skip.length ? 'Edit skip times' : 'Set skip intro'}
+        </button>
+      )}
+      {source?.kind === 'iframe' && (
+        <span
+          className="hidden items-center gap-1.5 text-neutral-500 md:inline-flex"
+          title="Keys work after clicking outside the player: the player keeps its own keys while it has focus."
+        >
+          <Keyboard size={14} /> F{upNext ? ' · N' : ''}
+          {skip.length ? ' · S' : ''}
+        </span>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="mx-auto max-w-[1700px] px-3 pb-12 pt-3 sm:px-6">
+      <div className="mb-3 flex items-center gap-3">
+        <Link to={detailHref} className="inline-flex items-center gap-1.5 text-sm text-neutral-400 hover:text-white">
+          <ArrowLeft size={16} /> Back
+        </Link>
+        <h1 className="min-w-0 truncate text-sm text-neutral-300">
+          <span className="font-semibold text-white">{title}</span>
+          {series && <span className="text-neutral-500"> · {epLabel(media.type, target.season, target.episode)}</span>}
+        </h1>
+      </div>
+
+      <div className={series ? 'grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]' : 'space-y-4'}>
+        {player_}
+        {/* phones: sources right under the player, not below the episode list */}
+        <div className="lg:hidden">{sourceBar}</div>
+
+        {series && (
+          <div className="relative h-[28rem] lg:h-auto">
+            <div className="h-full lg:absolute lg:inset-0">
+              <EpisodePanel media={media} target={target} progress={userState.progress} />
+            </div>
+          </div>
+        )}
+
+        <div className="min-w-0 space-y-4">
+          <div className="hidden lg:block">{sourceBar}</div>
+          <EpisodeInfo media={media} target={target} episode={data.episode} controls={controls} />
+          {editSkip && (
+            <SkipEditor media={media} skip={skip} position={position} onSaved={setSkip} onClose={() => setEditSkip(false)} />
+          )}
+          <MediaInfo
+            media={media}
+            href={detailHref}
+            library={userState.library}
+            onLibrary={(library) => setUserState({ library })}
+          />
+          <MoreLikeThis items={media.type === 'tv' ? media.recommendations.slice(6) : media.recommendations} />
+        </div>
+
+        {series && (
+          <aside className="min-w-0 space-y-6">
+            {media.type === 'anime' && <AnimeSeasons anilistId={media.anilist_id} />}
+            <Related media={media} />
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+}

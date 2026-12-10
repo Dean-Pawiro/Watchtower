@@ -1,0 +1,39 @@
+# Watchtower is a private site: no search engine and no AI crawler may read it.
+# (Dean, 9 Dec 2026) The one exception is Claude-User, which only fetches a page
+# when a person asks Claude to; it sees just the login screen like anyone else.
+
+User-agent: Claude-User
+Allow: /
+
+# AI training / answer engines that honour robots.txt by product token
+User-agent: GPTBot
+User-agent: ChatGPT-User
+User-agent: OAI-SearchBot
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: anthropic-ai
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: CCBot
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Bytespider
+User-agent: Amazonbot
+User-agent: meta-externalagent
+User-agent: Meta-ExternalFetcher
+User-agent: FacebookBot
+User-agent: cohere-ai
+User-agent: cohere-training-data-crawler
+User-agent: MistralAI-User
+User-agent: DuckAssistBot
+User-agent: AI2Bot
+User-agent: Diffbot
+User-agent: YouBot
+User-agent: Timpibot
+User-agent: ImagesiftBot
+User-agent: Omgilibot
+Disallow: /
+
+# Everyone else, search engines included
+User-agent: *
+Disallow: /
