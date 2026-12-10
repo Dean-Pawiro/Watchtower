@@ -93,6 +93,15 @@ function describe_device(?string $ua): array
 }
 
 /** An event or session row as the Users tab shows it. */
+/** Which internet connection an IP belongs to: the IPv4 address, an IPv6 /64, or 'lan'. */
+function network_key(string $ip): string
+{
+    if ($ip === '' || ip_is_private($ip)) return 'lan';
+    $bin = @inet_pton($ip);
+    if ($bin === false) return $ip;
+    return strlen($bin) === 16 ? bin2hex(substr($bin, 0, 8)) : $ip;
+}
+
 function activity_place(?string $ip, ?string $country): array
 {
     $ip = (string) $ip;

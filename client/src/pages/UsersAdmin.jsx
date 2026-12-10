@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Check, Globe, KeyRound, Laptop, Lock, LogOut, Monitor, Play, RefreshCw, ShieldCheck, ShieldOff, Smartphone, Tablet, Trash2,
-  Unlock, UserPlus, X,
+  TriangleAlert, Unlock, UserPlus, X,
 } from 'lucide-react';
 import { Link } from 'react-router';
 import { api } from '../lib/api.js';
@@ -246,6 +246,18 @@ function Users({ me, tick, onChange }) {
                     {u.id === me.id && <span className="rounded bg-white/10 px-1.5 text-[11px] text-neutral-300">You</span>}
                     {u.online && <span className="text-[11px] text-emerald-300">Online</span>}
                   </div>
+                  {u.online_devices >= 2 && (
+                    <div
+                      className="mt-1 inline-flex items-center gap-1 rounded bg-amber-400/10 px-1.5 py-0.5 text-xs text-amber-300"
+                      title="Several devices on this account were active in the last 5 minutes. See Active devices below."
+                    >
+                      <TriangleAlert size={12} />
+                      {u.online_devices} devices online now
+                      {u.online_networks >= 2
+                        ? ` on ${u.online_networks} different networks: someone else may be using this account`
+                        : ', all on one network'}
+                    </div>
+                  )}
                   {u.watching && <NowWatching w={u.watching} />}
                   <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-neutral-500">
                     <span className="inline-flex items-center gap-1">

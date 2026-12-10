@@ -80,6 +80,14 @@ $router->get('/users', function (array $params, array $user) {
             'duration' => $p['duration_sec'] === null ? null : (int) $p['duration_sec'],
         ];
     }
+    // Possible account sharing (Dean, 10 Dec 2026, admins only): devices of one account
+    // that are online at the same time, and on how many networks. IPv6 counts per /64,
+    // since one home hands each device its own address; LAN addresses count as one.
+    $online = [];
+    foreach (q_all('SELECT user_id, ip FROM sessions
+                     WHERE expires > UNIX_TIMESTAMP() AND last_seen >= NOW() - INTERVAL ? SECOND', [ONLINE_SEC]) as $s) {
+        $online[(int) $s['user_id']][] = network_key((string) $s['ip']);
+    }
     $backups = [];
     try { $backups = list_backups(); } catch (Throwable) {}
     json_response(['backup' => ['last' => isset($backups[0]) ? date('c', $backups[0]['time']) : null, 'count' => count($backups)], 'users' => array_map(fn ($u) => [
@@ -94,6 +102,8 @@ $router->get('/users', function (array $params, array $user) {
         'online' => isset($watching[(int) $u['id']]) || ($u['seen_ago'] !== null && (int) $u['seen_ago'] <= ONLINE_SEC),
         'seen_ago' => $u['seen_ago'] === null ? null : max(0, (int) $u['seen_ago']),
         'watching' => $watching[(int) $u['id']] ?? null,
+        'online_devices' => count($online[(int) $u['id']] ?? []),
+        'online_networks' => count(array_unique($online[(int) $u['id']] ?? [])),
         'is_admin' => (bool) $u['is_admin'],
         'created_at' => $u['created_at'],
         'last_login_at' => $u['last_login_at'],
