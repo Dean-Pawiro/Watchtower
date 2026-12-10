@@ -51,7 +51,8 @@ $router->get('/admin/activity', function (array $params, array $user) {
 $router->get('/admin/sessions', function (array $params, array $user) {
     require_admin($user);
     $current = session_id();
-    $rows = q_all('SELECT s.session_id, s.user_id, u.display_name, s.ip, s.user_agent, s.created_at, s.last_seen
+    $rows = q_all('SELECT s.session_id, s.user_id, u.display_name, s.ip, s.user_agent, s.created_at, s.last_seen,
+                          TIMESTAMPDIFF(SECOND, s.last_seen, NOW()) AS seen_ago
                      FROM sessions s JOIN users u ON u.id = s.user_id
                     WHERE s.expires > ? ORDER BY s.last_seen DESC', [time()]);
     json_response(['sessions' => array_map(fn ($s) => [
@@ -62,6 +63,8 @@ $router->get('/admin/sessions', function (array $params, array $user) {
         'signed_in' => $s['created_at'],
         'last_seen' => $s['last_seen'],
         'current' => $s['session_id'] === $current,
+        // same rule as the users' dots: a request within ONLINE_SEC (5 min)
+        'online' => $s['seen_ago'] !== null && (int) $s['seen_ago'] <= ONLINE_SEC,
     ] + activity_place($s['ip'], null), $rows)]);
 });
 

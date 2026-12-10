@@ -331,7 +331,10 @@ function Devices({ tick }) {
   const [local, setLocal] = useState(0);
 
   useEffect(() => {
-    api.adminSessions().then((r) => setSessions(r.sessions), (e) => setMsg({ text: e.message }));
+    const load = () => api.adminSessions().then((r) => setSessions(r.sessions), (e) => setMsg({ text: e.message }));
+    load();
+    const t = setInterval(load, LIVE_POLL_MS); // keeps the online dots current
+    return () => clearInterval(t);
   }, [tick, local]);
 
   const signOut = async (s) => {
@@ -354,17 +357,24 @@ function Devices({ tick }) {
         <ul className="divide-y divide-white/5 rounded-md ring-1 ring-white/10">
           {sessions.map((s) => (
             <li key={s.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
-              <DeviceIcon type={s.device.type} size={20} />
+              <div className="relative shrink-0" title={s.online ? 'Online now' : 'Not active in the last 5 minutes'}>
+                <DeviceIcon type={s.device.type} size={20} />
+                <span
+                  aria-hidden="true"
+                  className={`absolute -bottom-1 -right-1 h-2.5 w-2.5 rounded-full ring-2 ring-neutral-900 ${s.online ? 'bg-emerald-400' : 'bg-neutral-600'}`}
+                />
+              </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5 text-neutral-100">
                   {s.user.name} <span className="text-neutral-400">· {s.device.label}</span>
                   {s.current && <span className="rounded bg-emerald-400/10 px-1.5 text-[11px] text-emerald-300">This device</span>}
+                  {s.online && <span className="text-[11px] text-emerald-300">Online</span>}
                 </div>
                 <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-neutral-500" title={s.user_agent || ''}>
                   {s.last_seen ? (
                     <>
                       <Place {...s} />
-                      <span>Active {ago(s.last_seen)}</span>
+                      {!s.online && <span>Active {ago(s.last_seen)}</span>}
                     </>
                   ) : (
                     <span>Not used since device tracking was added; details appear on its next visit</span>
