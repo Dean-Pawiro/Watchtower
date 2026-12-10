@@ -1,7 +1,8 @@
-import { Link, NavLink, Outlet, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet } from 'react-router';
 import UserMenu from './UserMenu.jsx';
 import NotificationBell from './NotificationBell.jsx';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
+import HeaderSearch from './HeaderSearch.jsx';
 import { useHotkeys } from '../lib/useHotkeys.js';
 
 const TABS = [
@@ -27,15 +28,8 @@ function Tabs() {
 }
 
 export default function Layout() {
-  const navigate = useNavigate();
-  const [q, setQ] = useState('');
   const searchRef = useRef(null);
   useHotkeys({ '/': () => searchRef.current?.focus() });
-
-  const submit = (e) => {
-    e.preventDefault();
-    if (q.trim()) navigate(`/search?q=${encodeURIComponent(q.trim())}`);
-  };
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -47,15 +41,7 @@ export default function Layout() {
           <nav className="hidden gap-5 text-sm text-neutral-400 md:flex">
             <Tabs />
           </nav>
-          <form onSubmit={submit} className="ml-auto w-full max-w-xs">
-            <input
-              ref={searchRef}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Search titles…  ( / )"
-              className="w-full rounded-md bg-neutral-900 px-3 py-1.5 text-sm outline-none ring-1 ring-white/10 placeholder:text-neutral-500 focus:ring-white/30"
-            />
-          </form>
+          <HeaderSearch ref={searchRef} />
           <div className="flex shrink-0 items-center gap-1">
             <NotificationBell />
             <UserMenu />
