@@ -27,7 +27,8 @@ query ($search: String) {
   Page(page: 1, perPage: 20) {
     media(search: $search, type: ANIME, isAdult: false, sort: SEARCH_MATCH) {
       id
-      title { userPreferred english romaji }
+      title { userPreferred english romaji native }
+      synonyms
       format
       seasonYear
       startDate { year }
@@ -91,7 +92,7 @@ GQL;
 
 function anilist_search(string $q): array
 {
-    return anilist_query('search', ANILIST_SEARCH, ['search' => $q], TTL['search']);
+    return anilist_query('search.v2', ANILIST_SEARCH, ['search' => $q], TTL['search']);
 }
 
 function anilist_anime(int $id): array
