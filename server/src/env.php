@@ -6,7 +6,7 @@ declare(strict_types=1);
  *   1. the path in the WATCHTOWER_ENV environment variable
  *   2. the folder above server/ (the repo root in development)
  *   3. watchtower-private/ three folders above server/ (shared hosting with the
- *      app in public_html/watchtower: /home/USER/watchtower-private/.env, outside
+ *      app in public_html/watchtower: watchtower-private/.env next to public_html, outside
  *      every web root; backups land next to it)
  *   4. two folders above server/ (shared hosting with the app at public_html itself)
  * Secrets never leave the server.

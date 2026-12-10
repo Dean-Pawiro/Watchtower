@@ -26,7 +26,7 @@ Layout used here: the subdomain **watchtower.example.com** served from `public_h
 with nothing on the main domain.
 
 ```
-/home/USER/
+/home/USER/domains/example.com/   (Hostinger: one folder per domain)
   watchtower-private/      outside every web root
     .env                   secrets
     backups/               weekly backups (created by the sync job)
@@ -44,7 +44,8 @@ with nothing on the main domain.
    every request with a 404 and is never indexed. Other subdomains in `public_html/` (e.g. `invoices/`) are not affected. Both Watchtower `.htaccess` files also refuse
    example.com/watchtower/, so the app only answers on its subdomain (they recognise the main domain by
    its shape, name.tld or www.name.tld, so no domain is written in them).
-6. Create `/home/USER/watchtower-private/.env` (from `.env.example`), **not** inside `public_html/`. Set:
+6. Create `watchtower-private/.env` (from `.env.example`) in the folder that holds `public_html/`
+   (on Hostinger `/home/USER/domains/example.com/`), **not** inside `public_html/`. Set:
    `APP_URL=https://watchtower.example.com`, `SESSION_SECURE=true`, the host's DB credentials,
    and the API keys.
 7. Create the database in hPanel, then either run `php bin/migrate.php` and
@@ -53,7 +54,7 @@ with nothing on the main domain.
 8. Sync (AniList/Trakt): register `https://watchtower.example.com/auth/anilist/callback` and
    `https://watchtower.example.com/auth/trakt/callback` with them, and add a cron job in hPanel
    that runs every minute:
-   `php /home/USER/public_html/watchtower/api/bin/sync.php`
+   `php /home/USER/domains/example.com/public_html/watchtower/api/bin/sync.php`
    The same job writes a weekly database backup to a `backups/` folder next to `.env`
    (8 kept). Download one now and then: a backup on the same server won't survive losing it.
 9. Make `public_html/watchtower/api/storage/` writable by PHP (profile pictures go there).
