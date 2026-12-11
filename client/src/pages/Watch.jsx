@@ -187,6 +187,11 @@ export default function Watch() {
         }
       },
       onEnded: () => setEnded(true),
+      // players that hand fullscreen to the page: fullscreen our box, inside their click
+      onFullscreen: (on) => {
+        if (on && !document.fullscreenElement) frameBox.current?.requestFullscreen?.().catch(() => {});
+        else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      },
       onError: (reason) => {
         const i = candidates.indexOf(player);
         const nextPlayer = choice === 'auto' && i >= 0 ? candidates[i + 1] : null;
@@ -240,7 +245,11 @@ export default function Watch() {
   useEffect(() => {
     const onChange = () => {
       const fs = document.fullscreenElement;
-      if (fs && fs === frameRef.current && frameBox.current) frameBox.current.requestFullscreen().catch(() => {});
+      // Chrome may refuse this (the frame's own request used up the click); the
+      // frame then stays fullscreen until the next episode replaces it
+      if (fs && fs === frameRef.current && frameBox.current) {
+        frameBox.current.requestFullscreen().catch((err) => console.info('[watch] fullscreen takeover refused:', err?.message));
+      }
     };
     document.addEventListener('fullscreenchange', onChange);
     return () => document.removeEventListener('fullscreenchange', onChange);

@@ -29,6 +29,9 @@
  * @property {() => void} [onPlay]
  * @property {() => void} [onPause]
  * @property {() => void} [onEnded]
+ * @property {(on: boolean) => void} [onFullscreen]  the player's own fullscreen button was
+ *   pressed, for players that hand fullscreen to the page; call requestFullscreen right
+ *   away (still inside the viewer's click)
  * @property {(reason: string) => void} [onError]  the player says it can't play this;
  *   Auto then moves on to the next player
  */
