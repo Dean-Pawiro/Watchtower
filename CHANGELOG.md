@@ -7,6 +7,19 @@ All notable changes to Watchtower. The format follows
 `fix:` bumps PATCH, `feat!:` or a `BREAKING CHANGE:` footer bumps MAJOR, and `chore:`,
 `docs:`, `refactor:`, `style:` and `test:` don't change the version.
 
+## [1.3.0] - 2026-12-11
+
+### Added
+- English subtitles switch on by themselves for titles that aren't in English
+  (not for a dub), in players that support it. Your own choice in the player,
+  including Off, still wins.
+
+### Fixed
+- Fullscreen on iPhone: Safari there can't fullscreen part of a page, so the
+  Fullscreen button now fills the screen instead (and stays filled across
+  episodes), and the players' own fullscreen buttons give the phone's video
+  fullscreen again.
+
 ## [1.2.0] - 2026-12-11
 
 ### Added
@@ -58,6 +71,7 @@ All notable changes to Watchtower. The format follows
 - Two-way sync with AniList and Trakt through a background worker.
 - Profiles ("Who's watching?"), PIN and password sign-in, admin user management.
 
+[1.3.0]: https://github.com/example/watchtower/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/example/watchtower/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/example/watchtower/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/example/watchtower/releases/tag/v1.0.0
