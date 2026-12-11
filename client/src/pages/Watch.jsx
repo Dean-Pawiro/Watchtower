@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, ArrowRight, AudioLines, Check, ListVideo, ChevronLeft, ChevronRight, Info, Keyboard, Maximize, RotateCcw, SkipForward, Timer } from 'lucide-react';
+import { ArrowLeft, ArrowRight, AudioLines, Check, ListVideo, ChevronLeft, ChevronRight, Info, Keyboard, Maximize, RotateCcw, SkipForward, Timer, X } from 'lucide-react';
+import { canFullscreen, exitFullscreen, fullscreenElement, onFullscreenChange, requestFullscreen } from '../lib/fullscreen.js';
 import { api } from '../lib/api.js';
 import { useTracking } from '../lib/useTracking.js';
 import { playersFor, playerById, fallbackPlayer } from '../players/index.js';
@@ -40,6 +41,7 @@ export default function Watch() {
   const [jumpTo, setJumpTo] = useState(null); // a skip reloads the player at this second
   const [skip, setSkip] = useState([]);
   const [editSkip, setEditSkip] = useState(false);
+  const [filled, setFilled] = useState(false); // fills the window where real fullscreen isn't possible (iPhone)
   const [restarts, setRestarts] = useState(0); // "Start over" presses on this episode
   // Anime audio per title: 'sub' (default) or 'dub'; dub limits the sources to players that have it
   const [audio, setAudio] = useState('sub');
@@ -210,8 +212,9 @@ export default function Watch() {
       onEnded: () => setEnded(true),
       // players that hand fullscreen to the page: fullscreen our box, inside their click
       onFullscreen: (on) => {
-        if (on && !document.fullscreenElement) frameBox.current?.requestFullscreen?.().catch(() => {});
-        else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        if (!canFullscreen()) setFilled(on);
+        else if (on && !fullscreenElement()) requestFullscreen(frameBox.current);
+        else if (!on && fullscreenElement()) exitFullscreen();
       },
       onError: (reason) => {
         const i = candidates.indexOf(player);
@@ -265,22 +268,35 @@ export default function Watch() {
   // for every episode, which would drop out of fullscreen. When the player's own
   // fullscreen button is used, the box takes over (the click inside the frame
   // counts as a user action for this page too, in Chrome and Edge).
+  // iPhone Safari can't fullscreen page elements: there the box fills the window
+  // instead (also kept across episodes), and a player's own button still gives the
+  // phone's real video fullscreen.
   const toggleFullscreen = useCallback(() => {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else frameBox.current?.requestFullscreen?.().catch(() => {});
+    if (!canFullscreen()) setFilled((v) => !v);
+    else if (fullscreenElement()) exitFullscreen();
+    else requestFullscreen(frameBox.current);
   }, []);
+  useEffect(
+    () =>
+      onFullscreenChange(() => {
+        const fs = fullscreenElement();
+        // Chrome may refuse this (the frame's own request used up the click); the
+        // frame then stays fullscreen until the next episode replaces it
+        if (fs && fs === frameRef.current && frameBox.current) requestFullscreen(frameBox.current);
+      }),
+    [],
+  );
   useEffect(() => {
-    const onChange = () => {
-      const fs = document.fullscreenElement;
-      // Chrome may refuse this (the frame's own request used up the click); the
-      // frame then stays fullscreen until the next episode replaces it
-      if (fs && fs === frameRef.current && frameBox.current) {
-        frameBox.current.requestFullscreen().catch((err) => console.info('[watch] fullscreen takeover refused:', err?.message));
-      }
+    if (!filled) return undefined;
+    const onKey = (e) => e.key === 'Escape' && setFilled(false);
+    const overflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.documentElement.style.overflow = overflow;
+      window.removeEventListener('keydown', onKey);
     };
-    document.addEventListener('fullscreenchange', onChange);
-    return () => document.removeEventListener('fullscreenchange', onChange);
-  }, []);
+  }, [filled]);
 
   const upNextRef = target?.next;
   useHotkeys(
@@ -350,8 +366,21 @@ export default function Watch() {
       {source?.kind === 'iframe' && (
         <div
           ref={frameBox}
-          className={`relative aspect-video w-full overflow-hidden rounded-lg bg-black [&:fullscreen]:rounded-none ${series ? '' : 'mx-auto max-w-[calc((100vh-8rem)*16/9)]'}`}
+          className={
+            filled
+              ? 'fixed inset-0 z-50 h-[100dvh] w-screen overflow-hidden bg-black'
+              : `relative aspect-video w-full overflow-hidden rounded-lg bg-black [&:fullscreen]:rounded-none ${series ? '' : 'mx-auto max-w-[calc((100vh-8rem)*16/9)]'}`
+          }
         >
+          {filled && (
+            <button
+              onClick={() => setFilled(false)}
+              aria-label="Exit full screen"
+              className="absolute left-1/2 top-2 z-20 grid h-8 w-8 -translate-x-1/2 place-items-center rounded-full bg-black/60 text-white ring-1 ring-white/20"
+            >
+              <X size={16} />
+            </button>
+          )}
           {state.loading ? (
             <div className="absolute inset-0 grid place-items-center text-neutral-500">Loading…</div>
           ) : (
