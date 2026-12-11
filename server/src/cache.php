@@ -23,6 +23,8 @@ const TTL = [
     'tv_details' => 6 * 3600,   // aired episode counts change weekly
     'tv_season' => 6 * 3600,
     'anime_details' => 6 * 3600, // nextAiringEpisode moves weekly
+    'aniskip' => 7 * 24 * 3600,   // AniSkip intro/outro times per episode
+    'aniskip_none' => 24 * 3600,  // no AniSkip times yet: ask again tomorrow
 ];
 
 /** cache_key is VARCHAR(255): long keys keep a readable prefix plus a hash. */

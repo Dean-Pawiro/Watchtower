@@ -16,9 +16,10 @@ const input = 'w-20 rounded-md bg-neutral-900 px-2 py-1.5 text-sm outline-none r
 const btn = 'rounded-md px-2.5 py-1.5 text-sm ring-1 ring-white/15 hover:ring-white/40 disabled:opacity-50';
 
 /** Set intro/recap times once per show; "Now" takes the player's current position. */
-export default function SkipEditor({ media, skip, position, onSaved, onClose }) {
+export default function SkipEditor({ media, skip, auto = [], position, onSaved, onClose }) {
   const [kind, setKind] = useState('intro');
   const current = skip.find((s) => s.kind === kind);
+  const automatic = current ? null : auto.find((s) => s.kind === kind);
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [busy, setBusy] = useState(false);
@@ -90,6 +91,11 @@ export default function SkipEditor({ media, skip, position, onSaved, onClose }) 
             </button>
           )}
         </div>
+        {automatic && (
+          <p className="mt-2 text-sm text-neutral-400">
+            Using AniSkip's {kind} for this episode ({fmtTime(automatic.start)} to {fmtTime(automatic.end)}). Save your own to use yours instead, for every episode.
+          </p>
+        )}
         {error && <p className="mt-2 text-sm text-red-300">{error}</p>}
       </div>
     </div>

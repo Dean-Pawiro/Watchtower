@@ -296,3 +296,44 @@ function anizip_episodes(int $anilistId): array
         return $out;
     });
 }
+
+/** AniSkip's skip types, as Watchtower's skip kinds. */
+const ANISKIP_KINDS = ['op' => 'intro', 'mixed-op' => 'intro', 'recap' => 'recap', 'ed' => 'outro', 'mixed-ed' => 'outro'];
+
+/**
+ * Community intro/recap/outro times for one anime episode from AniSkip
+ * (api.aniskip.com, keyed by MyAnimeList id; no key needed). Returns
+ * [{ kind: 'intro'|'recap'|'outro', start, end }] in whole seconds, one per kind;
+ * [] when AniSkip has none or can't be reached. Cached a week (a day when empty).
+ */
+function aniskip_times(?int $malId, int $episode): array
+{
+    if (!$malId || $episode < 1) return [];
+    $key = "aniskip:$malId:$episode";
+    try {
+        $hit = q_one('SELECT body FROM api_cache WHERE cache_key = ? AND expires_at > NOW()', [$key]);
+        if ($hit) return json_decode($hit['body'], true) ?: [];
+        $types = implode('&', array_map(fn ($t) => 'types[]=' . $t, array_keys(ANISKIP_KINDS)));
+        [$status, $body] = http_request('aniskip', 'GET',
+            "https://api.aniskip.com/v2/skip-times/$malId/$episode?$types&episodeLength=0", ['Accept: application/json']);
+        $data = json_decode($body, true);
+        // 404 means "no times for this episode yet"
+        if ($status !== 200 && $status !== 404) throw new UpstreamError('aniskip', $status);
+        $out = [];
+        foreach (($status === 200 && is_array($data)) ? ($data['results'] ?? []) : [] as $r) {
+            $kind = ANISKIP_KINDS[$r['skipType'] ?? ''] ?? null;
+            $start = (int) floor((float) ($r['interval']['startTime'] ?? -1));
+            $end = (int) floor((float) ($r['interval']['endTime'] ?? -1));
+            if (!$kind || isset($out[$kind]) || $start < 0 || $end <= $start + 5) continue;
+            $out[$kind] = ['kind' => $kind, 'start' => $start, 'end' => $end];
+        }
+        $out = array_values($out);
+        q('INSERT INTO api_cache (cache_key, body, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ? SECOND))
+           ON DUPLICATE KEY UPDATE body = VALUES(body), expires_at = VALUES(expires_at)',
+          [$key, json_encode($out), $out ? TTL['aniskip'] : TTL['aniskip_none']]);
+        return $out;
+    } catch (Throwable $e) {
+        error_log("[aniskip] $malId/$episode: " . $e->getMessage());
+        return [];
+    }
+}

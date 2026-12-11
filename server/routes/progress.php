@@ -137,6 +137,9 @@ $router->get('/watch/{type}/{id}', function (array $params, array $user) {
         'episode' => $episodeInfo,
         'threshold' => watched_threshold($user['id']),
         'skip' => skip_times($user['id'], find_media_id($ref)),
+        // anime: AniSkip's times for this episode; your own times win per kind
+        'skip_auto' => $ref['type'] === 'anime' && $target['episode'] > 0
+            ? aniskip_times(($details['external_ids']['mal_id'] ?? null) ?: null, (int) $target['episode']) : [],
     ]);
 });
 

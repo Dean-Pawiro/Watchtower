@@ -210,7 +210,13 @@ export default function Watch() {
     };
   }, [player, candidates, choice, titleKey]);
 
-  const activeSkip = media?.type !== 'movie' && player?.resumes !== false ? skip.find((s) => position >= s.start && position < s.end - 1) : null;
+  // Your own skip times, plus AniSkip's (anime) for each kind you haven't set yourself
+  const skipAuto = data?.skip_auto;
+  const skipAll = useMemo(
+    () => [...skip, ...(skipAuto || []).filter((a) => !skip.some((s) => s.kind === a.kind)).map((a) => ({ ...a, auto: true }))],
+    [skip, skipAuto],
+  );
+  const activeSkip = media?.type !== 'movie' && player?.resumes !== false ? skipAll.find((s) => position >= s.start && position < s.end - 1) : null;
   const doSkip = useCallback((s) => {
     setPosition(s.end);
     setJumpTo(s.end);
@@ -357,6 +363,7 @@ export default function Watch() {
               className="absolute bottom-16 right-4 z-10 inline-flex items-center gap-2 rounded-md bg-white/95 px-4 py-2 text-sm font-semibold text-black shadow-lg hover:bg-white"
             >
               <SkipForward size={16} /> Skip {activeSkip.kind}
+              {activeSkip.auto && <span className="font-normal text-neutral-600">(AniSkip)</span>}
             </button>
           )}
         </div>
@@ -512,7 +519,7 @@ export default function Watch() {
           title="Keys work after clicking outside the player: the player keeps its own keys while it has focus."
         >
           <Keyboard size={14} /> F{upNext ? ' · N' : ''}
-          {skip.length ? ' · S' : ''}
+          {skipAll.length ? ' · S' : ''}
         </span>
       )}
     </div>
@@ -547,7 +554,7 @@ export default function Watch() {
           <div className="hidden lg:block">{sourceBar}</div>
           <EpisodeInfo media={media} target={target} episode={data.episode} controls={controls} />
           {editSkip && (
-            <SkipEditor media={media} skip={skip} position={position} onSaved={setSkip} onClose={() => setEditSkip(false)} />
+            <SkipEditor media={media} skip={skip} auto={skipAuto || []} position={position} onSaved={setSkip} onClose={() => setEditSkip(false)} />
           )}
           <MediaInfo
             media={media}
