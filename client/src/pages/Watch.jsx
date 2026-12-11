@@ -12,6 +12,9 @@ import { MediaInfo, EpisodeInfo, Related, MoreLikeThis } from '../components/Wat
 
 const epLabel = (type, s, e) => (type === 'tv' ? `S${s} · E${e}` : type === 'anime' ? `Episode ${e}` : '');
 
+// Auto-next starts its 10 s countdown this long before the end (Dean, 10 Dec 2026).
+const NEXT_LEAD_SEC = 10;
+
 export default function Watch() {
   const { type, id, season, episode } = useParams();
   const navigate = useNavigate();
@@ -29,6 +32,7 @@ export default function Watch() {
   const [stuckHint, setStuckHint] = useState(false);
   const [next, setNext] = useState(null); // { season, episode } once watched
   const [ended, setEnded] = useState(false); // the episode reached its end
+  const [nearEnd, setNearEnd] = useState(false); // within NEXT_LEAD_SEC of the end: auto-next counts down
   const [nextDismissed, setNextDismissed] = useState(false);
   const [autoNext, setAutoNext] = useState(() => localStorage.getItem('wt.autoplay') !== 'off');
   const [watchedNow, setWatchedNow] = useState(false);
@@ -42,6 +46,7 @@ export default function Watch() {
   const frameBox = useRef(null);
   const frameRef = useRef(null);
   const loadedTitle = useRef(null); // `${type}/${id}` of the data on screen
+  const countedBeforeEnd = useRef(false); // the auto-next countdown was running before the end
 
   const ep = season !== undefined ? { season, episode } : null;
 
@@ -53,6 +58,8 @@ export default function Watch() {
     setState((s) => ({ loading: true, error: '', data: sameTitle ? s.data : null }));
     setNext(null);
     setEnded(false);
+    setNearEnd(false);
+    countedBeforeEnd.current = false;
     setNextDismissed(false);
     setWatchedNow(false);
     setPosition(0);
@@ -160,12 +167,18 @@ export default function Watch() {
     if (!player?.tracksProgress) return undefined;
     let remembered = false;
     let first = null; // a player's first report can be stored history, not playback
+    let leadTimer = null; // some players report every 10 s: time the countdown in between
+    const clearLead = () => { clearTimeout(leadTimer); leadTimer = null; };
     setMoved(false);
-    return player.listen({
+    const stop = player.listen({
       onProgress: (pos, dur) => {
         setPosition(pos);
         // not every player sends "ended"; the last 2 s count as the end too
         if (dur > 0 && pos >= dur - 2) setEnded(true);
+        setNearEnd(dur > 0 && pos >= dur - NEXT_LEAD_SEC);
+        clearLead();
+        const untilLead = dur - NEXT_LEAD_SEC - pos;
+        if (dur > 0 && untilLead > 0 && untilLead <= 15) leadTimer = setTimeout(() => setNearEnd(true), untilLead * 1000);
         if (first === null) first = pos;
         else if (pos !== first) setMoved(true);
         if (pos > 1 && !remembered) {
@@ -184,7 +197,12 @@ export default function Watch() {
           setNotice(`${player.name} couldn't play this (${reason}). Try another source.`);
         }
       },
+      onPause: clearLead,
     });
+    return () => {
+      clearLead();
+      stop();
+    };
   }, [player, candidates, choice, titleKey]);
 
   const activeSkip = media?.type !== 'movie' && player?.resumes !== false ? skip.find((s) => position >= s.start && position < s.end - 1) : null;
@@ -238,6 +256,15 @@ export default function Watch() {
     source?.kind === 'iframe',
   );
 
+  // The countdown started before the end and the episode has now ended: go now. Some
+  // players jump to the next episode inside their own frame at the end, so
+  // waiting out the rest of the countdown would let that run first.
+  useEffect(() => {
+    if (!ended || !countedBeforeEnd.current || !autoNext || nextDismissed) return;
+    const n = next || target?.next;
+    if (n && media?.type !== 'movie') goTo(n);
+  }, [ended]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (state.loading && !state.data) return <div className="grid min-h-[70vh] place-items-center text-neutral-500">Loading…</div>;
   if (state.error) return <p className="p-8 text-red-400">{state.error}</p>;
 
@@ -252,8 +279,10 @@ export default function Watch() {
   // Up-next card: offered once the episode counts as watched (90%), counts down
   // to the next episode only when it has really ended and auto-play is on.
   const nextEp = series ? next || target.next : null;
-  const nextUp = nextEp && !nextDismissed && (ended || next) ? nextEp : null;
-  const counting = Boolean(nextUp && ended && autoNext);
+  const nextUp = nextEp && !nextDismissed && (ended || nearEnd || next) ? nextEp : null;
+  // The countdown starts NEXT_LEAD_SEC before the end, so the next episode opens as this one ends.
+  const counting = Boolean(nextUp && (ended || nearEnd) && autoNext);
+  if (counting && !ended) countedBeforeEnd.current = true;
   const nextUpTitle = nextUp && media.type === 'anime' ? media.episode_info?.[nextUp.episode]?.title : null;
   const toggleAutoNext = () => {
     const v = !autoNext;
@@ -264,6 +293,8 @@ export default function Watch() {
     setJumpTo(null);
     setPosition(0);
     setEnded(false);
+    setNearEnd(false);
+    countedBeforeEnd.current = false;
     setNextDismissed(false);
     setRestarts((n) => n + 1);
   };
