@@ -130,7 +130,10 @@ $router->get('/watch/{type}/{id}', function (array $params, array $user) {
     }
 
     $mediaId = find_media_id($ref);
+    $remembered = $mediaId ? q_one('SELECT source_id FROM player_memory WHERE user_id = ? AND media_id = ?', [$user['id'], $mediaId]) : null;
     json_response([
+        // the player source that last played this title for you (Auto tries it first)
+        'source_id' => $remembered['source_id'] ?? null,
         'media' => $details,
         'target' => $target,
         'state' => user_media_state($user['id'], $mediaId),
@@ -173,6 +176,19 @@ $router->post('/skip', function (array $params, array $user) {
        ON DUPLICATE KEY UPDATE start_sec = VALUES(start_sec), end_sec = VALUES(end_sec)',
       [$user['id'], $mediaId, $kind, $start, $end]);
     json_response(['skip' => skip_times($user['id'], $mediaId)]);
+});
+
+// POST /api/player-source — body { type, id, source }: the player source that played
+// this title (or that you picked). An opaque id from the client; Auto tries it first.
+$router->post('/player-source', function (array $params, array $user) {
+    $body = request_body();
+    $ref = parse_ref($body['type'] ?? null, $body['id'] ?? null);
+    $source = $body['source'] ?? null;
+    if (!is_string($source) || !preg_match('/^[a-z0-9_-]{1,32}$/', $source)) throw new HttpError(400, 'Invalid source');
+    q('INSERT INTO player_memory (user_id, media_id, source_id) VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE source_id = VALUES(source_id)',
+      [$user['id'], ensure_media($ref), $source]);
+    no_content();
 });
 
 // DELETE /api/skip/{type}/{id}/{kind}

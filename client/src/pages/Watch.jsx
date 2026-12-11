@@ -88,11 +88,28 @@ export default function Watch() {
 
   const candidates = useMemo(() => (media ? playersFor(media).filter((p) => !dub || p.dub) : []), [media, dub]);
 
+  // The source that last played this title for this user (saved on the server, so it
+  // follows you across devices). Auto starts there, then follows the usual order.
+  const rememberedSource = useRef(null);
+  const rememberedFrom = useRef(null);
+  if (rememberedFrom.current !== data) {
+    rememberedFrom.current = data;
+    rememberedSource.current = data?.source_id ?? null;
+  }
+  const rememberSource = useCallback(
+    (sourceId) => {
+      if (!sourceId || sourceId === rememberedSource.current) return;
+      rememberedSource.current = sourceId;
+      api.rememberSource(type, id, sourceId).catch(() => {});
+    },
+    [type, id],
+  );
+
   // New title: restore its saved choice, and start Auto at the player that worked last time
   useEffect(() => {
     if (!candidates.length) return;
     setChoice(localStorage.getItem(`wt.player.${titleKey}`) || 'auto');
-    const ok = localStorage.getItem(`wt.player.ok.${titleKey}`);
+    const ok = rememberedSource.current;
     setAutoIndex(Math.max(0, candidates.findIndex((p) => p.id === ok)));
     setNotice('');
   }, [titleKey, candidates]);
@@ -122,7 +139,10 @@ export default function Watch() {
     setNotice('');
     setJumpTo(null);
     if (value === 'auto' || value === 'external') localStorage.removeItem(`wt.player.${titleKey}`);
-    else localStorage.setItem(`wt.player.${titleKey}`, value);
+    else {
+      localStorage.setItem(`wt.player.${titleKey}`, value);
+      rememberSource(value); // picking a source counts as remembering it
+    }
     if (value === 'auto') setAutoIndex(0);
     setChoice(value);
   };
@@ -184,7 +204,7 @@ export default function Watch() {
         else if (pos !== first) setMoved(true);
         if (pos > 1 && !remembered) {
           remembered = true;
-          localStorage.setItem(`wt.player.ok.${titleKey}`, player.id);
+          rememberSource(player.id);
         }
       },
       onEnded: () => setEnded(true),
@@ -209,7 +229,7 @@ export default function Watch() {
       clearLead();
       stop();
     };
-  }, [player, candidates, choice, titleKey]);
+  }, [player, candidates, choice, titleKey, rememberSource]);
 
   // Your own skip times, plus AniSkip's (anime) for each kind you haven't set yourself
   const skipAuto = data?.skip_auto;
