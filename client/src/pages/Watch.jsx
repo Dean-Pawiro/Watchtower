@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, ArrowRight, AudioLines, Check, ListVideo, ChevronLeft, ChevronRight, Info, Keyboard, Maximize, RotateCcw, SkipForward, Timer, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, AudioLines, Check, ListVideo, ChevronLeft, ChevronRight, Info, Captions, Keyboard, Maximize, RotateCcw, SkipForward, Timer, X } from 'lucide-react';
 import { canFullscreen, exitFullscreen, fullscreenElement, onFullscreenChange, requestFullscreen } from '../lib/fullscreen.js';
 import { api } from '../lib/api.js';
 import { useTracking } from '../lib/useTracking.js';
 import { playersFor, playerById, fallbackPlayer } from '../players/index.js';
 import NextUpCard from '../components/NextUpCard.jsx';
 import SkipEditor from '../components/SkipEditor.jsx';
+import { SubtitleOverlay, SubtitlePanel, useOwnSubtitles } from '../components/Subtitles.jsx';
+import { createPlaybackClock } from '../lib/subtitles.js';
 import { useHotkeys } from '../lib/useHotkeys.js';
 import EpisodePanel, { AnimeSeasons } from '../components/EpisodePanel.jsx';
 import { MediaInfo, EpisodeInfo, Related, MoreLikeThis } from '../components/WatchInfo.jsx';
@@ -41,7 +43,10 @@ export default function Watch() {
   const [jumpTo, setJumpTo] = useState(null); // a skip reloads the player at this second
   const [skip, setSkip] = useState([]);
   const [editSkip, setEditSkip] = useState(false);
-  const [filled, setFilled] = useState(false); // fills the window where real fullscreen isn't possible (iPhone)
+  const [filled, setFilled] = useState(false);
+  const [editSubs, setEditSubs] = useState(false);
+  const clock = useRef(null);
+  clock.current ??= createPlaybackClock(); // the player's position between its reports
   const [restarts, setRestarts] = useState(0); // "Start over" presses on this episode
   // Anime audio per title: 'sub' (default) or 'dub'; dub limits the sources to players that have it
   const [audio, setAudio] = useState('sub');
@@ -81,6 +86,8 @@ export default function Watch() {
   const data = state.data;
   const media = data?.media;
   const target = data?.target;
+  // Watchtower's own subtitles (over the player); while on, the player's own stay off
+  const subs = useOwnSubtitles({ type, id, season: target?.season, episode: target?.episode, titleKey });
   const startAt = restarts ? 0 : target?.start_at || 0;
 
   useEffect(() => {
@@ -160,9 +167,11 @@ export default function Watch() {
             autoplay: jumpTo !== null || autoStart || restarts > 0,
             audio: dub ? 'dub' : 'sub',
             // English subtitles for titles that aren't in English (not for a dub)
-            subtitles: !dub && media.original_language && media.original_language !== 'en' ? 'en' : null,
+            subtitles: !subs.on && !dub && media.original_language && media.original_language !== 'en' ? 'en' : null,
           })
         : null,
+    // subs.on is left out on purpose: switching it must not reload a playing player;
+    // the player's own subtitles follow it from the next load
     [player, media, target, data?.play, jumpTo, autoStart, startAt, restarts, dub],
   );
   useEffect(() => {
@@ -195,9 +204,11 @@ export default function Watch() {
     let leadTimer = null; // some players report every 10 s: time the countdown in between
     const clearLead = () => { clearTimeout(leadTimer); leadTimer = null; };
     setMoved(false);
+    clock.current.reset();
     const stop = player.listen({
       onProgress: (pos, dur) => {
         setPosition(pos);
+        clock.current.report(pos);
         // not every player sends "ended"; the last 2 s count as the end too
         if (dur > 0 && pos >= dur - 2) setEnded(true);
         setNearEnd(dur > 0 && pos >= dur - NEXT_LEAD_SEC);
@@ -219,6 +230,7 @@ export default function Watch() {
         else if (!on && fullscreenElement()) exitFullscreen();
       },
       onError: (reason) => {
+        clock.current.reset();
         const i = candidates.indexOf(player);
         const nextPlayer = choice === 'auto' && i >= 0 ? candidates[i + 1] : null;
         if (nextPlayer) {
@@ -228,7 +240,11 @@ export default function Watch() {
           setNotice(`${player.name} couldn't play this (${reason}). Try another source.`);
         }
       },
-      onPause: clearLead,
+      onPlay: () => clock.current.play(),
+      onPause: () => {
+        clearLead();
+        clock.current.pause();
+      },
     });
     return () => {
       clearLead();
@@ -246,6 +262,7 @@ export default function Watch() {
   const doSkip = useCallback((s) => {
     setPosition(s.end);
     setJumpTo(s.end);
+    clock.current.seek(s.end);
   }, []);
 
   // Embedded players can't be sandboxed, and their ads may try to redirect the
@@ -409,6 +426,7 @@ export default function Watch() {
               onCancel={() => setNextDismissed(true)}
             />
           )}
+          {subs.on && <SubtitleOverlay cues={subs.cues} clock={clock.current} offset={subs.offset} />}
           {activeSkip && (
             <button
               onClick={() => doSkip(activeSkip)}
@@ -566,6 +584,11 @@ export default function Watch() {
         </button>
       )}
       {source?.kind === 'iframe' && (
+        <button onClick={() => setEditSubs((v) => !v)} className="inline-flex items-center gap-1.5 text-neutral-400 hover:text-white">
+          <Captions size={14} /> Subtitles{subs.on ? ` · ${subs.lang.toUpperCase()}` : ''}
+        </button>
+      )}
+      {source?.kind === 'iframe' && (
         <span
           className="hidden items-center gap-1.5 text-neutral-500 md:inline-flex"
           title="Keys work after clicking outside the player: the player keeps its own keys while it has focus."
@@ -605,6 +628,14 @@ export default function Watch() {
         <div className="min-w-0 space-y-4">
           <div className="hidden lg:block">{sourceBar}</div>
           <EpisodeInfo media={media} target={target} episode={data.episode} controls={controls} />
+          {editSubs && (
+            <SubtitlePanel
+              subs={subs}
+              fileName={(media.type === 'tv' ? `${title} S${target.season}E${target.episode}` : media.type === 'anime' && series ? `${title} ${target.episode}` : title).replace(/[\\/:*?"<>|]/g, '')}
+              rareTimes={player?.timeReports === 'rare'}
+              onClose={() => setEditSubs(false)}
+            />
+          )}
           {editSkip && (
             <SkipEditor media={media} skip={skip} auto={skipAuto || []} position={position} onSaved={setSkip} onClose={() => setEditSkip(false)} />
           )}

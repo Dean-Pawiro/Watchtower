@@ -31,6 +31,7 @@ require __DIR__ . '/src/tbl.php';
 require __DIR__ . '/src/profiles.php';
 require __DIR__ . '/src/recaptcha.php';
 require __DIR__ . '/src/activity.php';
+require __DIR__ . '/src/subtitles.php';
 
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
@@ -56,6 +57,7 @@ try {
     require __DIR__ . '/routes/history.php';
     require __DIR__ . '/routes/library.php';
     require __DIR__ . '/routes/progress.php';
+    require __DIR__ . '/routes/subtitles.php';
     require __DIR__ . '/routes/home.php';
     require __DIR__ . '/routes/sync.php';
     require __DIR__ . '/routes/settings.php';

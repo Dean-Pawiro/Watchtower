@@ -53,6 +53,8 @@
  *   called on every iframe load, for players that need a message from the page
  *   (a resume position, a channel handshake)
  * @property {boolean} [resumes]  false when the player can't start at a position
+ * @property {'rare'} [timeReports]  'rare' when the player seldom reports its position
+ *   (Watchtower's own subtitles then warn that their timing can drift)
  * @property {boolean} [dub]      true when the player can play anime dubbed
  * @property {boolean} tracksProgress                       false for adapters that only open a link
  */

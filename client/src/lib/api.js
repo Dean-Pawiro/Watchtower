@@ -30,8 +30,24 @@ async function request(method, path, body, { signal } = {}) {
   return data;
 }
 
+/** A plain-text response (subtitle files). */
+async function requestText(path) {
+  const res = await fetch(`/api${path}`, { credentials: 'same-origin' });
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    if (res.status === 401) onUnauthorized();
+    throw new ApiError(res.status, data?.error || `Request failed (${res.status})`);
+  }
+  return res.text();
+}
+
 export const api = {
   me: () => request('GET', '/auth/me'),
+  subtitles: (type, id, { season, episode, lang }, opts) => {
+    const q = new URLSearchParams(Object.entries({ season, episode, lang }).filter(([, v]) => v !== null && v !== undefined));
+    return request('GET', `/subtitles/${type}/${id}?${q}`, undefined, opts);
+  },
+  subtitleFile: (fileId) => requestText(`/subtitles/file/${fileId}`),
   notifications: () => request('GET', '/notifications'),
   notificationsSeen: () => request('POST', '/notifications/seen'),
   addReminder: (type, id) => request('POST', '/reminders', { type, id }),
