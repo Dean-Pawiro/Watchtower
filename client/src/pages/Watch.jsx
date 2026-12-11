@@ -159,6 +159,8 @@ export default function Watch() {
             startAt: jumpTo ?? startAt,
             autoplay: jumpTo !== null || autoStart || restarts > 0,
             audio: dub ? 'dub' : 'sub',
+            // English subtitles for titles that aren't in English (not for a dub)
+            subtitles: !dub && media.original_language && media.original_language !== 'en' ? 'en' : null,
           })
         : null,
     [player, media, target, data?.play, jumpTo, autoStart, startAt, restarts, dub],

@@ -7,6 +7,7 @@
  * @property {'movie'|'tv'|'anime'} type
  * @property {number|null} tmdb_id
  * @property {number|null} anilist_id
+ * @property {string|null} [original_language]  ISO 639-1, e.g. 'en', 'ko', 'ja'
  * @property {string|null} [format]  AniList format ('MOVIE' for anime films)
  * @property {Object|null} [providers]  TMDB watch providers ({ link, ... })
  * @property {Array<{site:string,url:string}>} [links]  AniList streaming links
@@ -41,9 +42,12 @@
  * @property {string} id                                    'external', or a source's own id
  * @property {string} name                                  shown in the UI
  * @property {(media: PlayerMedia) => boolean} supports      can this adapter play this title?
- * @property {(opts: {media: PlayerMedia, season: number, episode: number, startAt: number, autoplay?: boolean, audio?: 'sub'|'dub'}) => PlayerSource} getSource
+ * @property {(opts: {media: PlayerMedia, season: number, episode: number, startAt: number, autoplay?: boolean, audio?: 'sub'|'dub', subtitles?: string|null}) => PlayerSource} getSource
  *   autoplay: start playing right away (used after a skip reloads the player); adapters may ignore it
  *   audio: anime only, 'sub' (default) or 'dub'; only adapters with `dub: true` get 'dub'
+ *   subtitles: a language code (ISO 639-1) to switch subtitles on in, for titles not in
+ *     English; null otherwise. A viewer's own choice in the player should still win;
+ *     adapters without such an option ignore it
  * @property {(handlers: PlayerHandlers) => () => void} listen  returns an unsubscribe function
  * @property {(frame: HTMLIFrameElement, opts: {startAt: number}) => void} [attach]
  *   called on every iframe load, for players that need a message from the page
