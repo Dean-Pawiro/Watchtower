@@ -23,6 +23,7 @@ const TTL = [
     'tv_details' => 6 * 3600,   // aired episode counts change weekly
     'tv_season' => 6 * 3600,
     'anime_details' => 6 * 3600, // nextAiringEpisode moves weekly
+    'episode_group' => 24 * 3600, // TMDB episode groups (episode_groups.php)
     'aniskip' => 7 * 24 * 3600,   // AniSkip intro/outro times per episode
     'aniskip_none' => 24 * 3600,  // no AniSkip times yet: ask again tomorrow
 ];

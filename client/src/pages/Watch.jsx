@@ -131,14 +131,15 @@ export default function Watch() {
       player && target
         ? player.getSource({
             media,
-            season: target.season,
-            episode: target.episode,
+            // TMDB's numbering for the players (differs for shows with an episode group)
+            season: data.play?.season ?? target.season,
+            episode: data.play?.episode ?? target.episode,
             startAt: jumpTo ?? startAt,
             autoplay: jumpTo !== null || autoStart || restarts > 0,
             audio: dub ? 'dub' : 'sub',
           })
         : null,
-    [player, media, target, jumpTo, autoStart, startAt, restarts, dub],
+    [player, media, target, data?.play, jumpTo, autoStart, startAt, restarts, dub],
   );
   useEffect(() => {
     setStuckHint(false);

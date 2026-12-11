@@ -238,9 +238,13 @@ function push_trakt(int $userId): int
             if ($p['type'] === 'movie') {
                 $movies[] = ['ids' => ['tmdb' => (int) $p['tmdb_id']], 'watched_at' => $at];
             } else {
+                // Trakt numbers like TMDB: shows with an episode group go back to TMDB's numbers
+                $te = episode_group_to_tmdb((int) $p['tmdb_id'], (int) $p['season'], (int) $p['episode']);
+                if (!$te) continue;
+                [$season, $episode] = $te;
                 $shows[$p['tmdb_id']]['ids'] = ['tmdb' => (int) $p['tmdb_id']];
-                $shows[$p['tmdb_id']]['seasons'][$p['season']]['number'] = (int) $p['season'];
-                $shows[$p['tmdb_id']]['seasons'][$p['season']]['episodes'][] = ['number' => (int) $p['episode'], 'watched_at' => $at];
+                $shows[$p['tmdb_id']]['seasons'][$season]['number'] = $season;
+                $shows[$p['tmdb_id']]['seasons'][$season]['episodes'][] = ['number' => $episode, 'watched_at' => $at];
             }
         }
         $shows = array_values(array_map(fn ($s) => ['ids' => $s['ids'], 'seasons' => array_values($s['seasons'])], $shows));
@@ -377,6 +381,27 @@ function pull_anilist(int $userId): array
     return ['titles' => count($entries), 'updated' => $updated];
 }
 
+/**
+ * Trakt's watched seasons ([{number, episodes: [{number, ...}]}], TMDB numbering) in
+ * Watchtower's numbering: unchanged, except for shows with an episode group, whose
+ * episodes move to the group's parts (episodes the group leaves out are dropped).
+ */
+function trakt_seasons_in_our_numbering(int $tvId, array $seasons): array
+{
+    if (!episode_group($tvId)) return $seasons;
+    $out = [];
+    foreach ($seasons as $s) {
+        foreach ($s['episodes'] ?? [] as $ep) {
+            $m = episode_group_from_tmdb($tvId, (int) $s['number'], (int) $ep['number']);
+            if (!$m) continue;
+            $out[$m[0]]['number'] = $m[0];
+            $out[$m[0]]['episodes'][] = ['number' => $m[1]] + $ep;
+        }
+    }
+    ksort($out);
+    return array_values($out);
+}
+
 /** Anime on TMDB (Japanese animation) is left to AniList, which is primary for anime. */
 function tmdb_is_anime(int $tvId): bool
 {
@@ -435,7 +460,7 @@ function pull_trakt(int $userId): array
         if (!$c) continue;
         [$d, $mediaId] = $c;
         $first = null;
-        foreach ($w['seasons'] ?? [] as $s) {
+        foreach (trakt_seasons_in_our_numbering((int) $d['tmdb_id'], $w['seasons'] ?? []) as $s) {
             $season = (int) $s['number'];
             if ($season < 1) continue; // specials are not tracked
             import_watched($userId, $mediaId, $season, array_column($s['episodes'], 'number'));

@@ -6,6 +6,7 @@ declare(strict_types=1);
 // (src/tmdb_fallback.php).
 
 require_once __DIR__ . '/tmdb_fallback.php';
+require_once __DIR__ . '/episode_groups.php';
 
 const TMDB_BASE = 'https://api.themoviedb.org/3';
 const TMDB_IMG = 'https://image.tmdb.org/t/p';
@@ -81,16 +82,19 @@ function tmdb_movie(int $id): array
     );
 }
 
+/** Shows with an episode group (episode_groups.php) come back in the group's numbering. */
 function tmdb_tv(int $id): array
 {
-    return with_trakt_fallback(
+    return episode_group_show(with_trakt_fallback(
         fn () => tmdb_get("/tv/$id", ['append_to_response' => TMDB_DETAIL_APPEND . ',content_ratings'], TTL['tv_details']),
         fn () => trakt_show_as_tmdb($id),
-    );
+    ));
 }
 
 function tmdb_tv_season(int $id, int $season): array
 {
+    $part = episode_group_season($id, $season);
+    if ($part) return $part;
     return with_trakt_fallback(
         fn () => tmdb_get("/tv/$id/season/$season", [], TTL['tv_season']),
         fn () => trakt_season_as_tmdb($id, $season),
@@ -116,8 +120,8 @@ function tmdb_regional_list(string $list, int $ttl): array
 /** TV details without appends, for the 3 h "new episodes" check. */
 function tmdb_tv_airing(int $id): array
 {
-    return with_trakt_fallback(
+    return episode_group_show(with_trakt_fallback(
         fn () => tmdb_get("/tv/$id", [], TTL['new_episodes']),
         fn () => trakt_show_as_tmdb($id),
-    );
+    ));
 }
