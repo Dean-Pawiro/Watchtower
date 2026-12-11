@@ -7,6 +7,18 @@ All notable changes to Watchtower. The format follows
 `fix:` bumps PATCH, `feat!:` or a `BREAKING CHANGE:` footer bumps MAJOR, and `chore:`,
 `docs:`, `refactor:`, `style:` and `test:` don't change the version.
 
+## [1.4.0] - 2026-12-11
+
+### Added
+- Watchtower's own subtitles: a Subtitles button under the player finds subtitle
+  files in ten languages (people-made first, machine translations last) and shows
+  the chosen one over the player, kept in step with the player's position between
+  its reports, with a Sooner/Later adjuster per title. They show in Watchtower's
+  Fullscreen, not in a player's own fullscreen. Needs `WYZIE_API_KEY` and/or
+  `SUBDL_API_KEY` in `.env`.
+- A Download button for the same subtitle files, to load into a player's own
+  subtitle menu.
+
 ## [1.3.0] - 2026-12-11
 
 ### Added
@@ -71,6 +83,7 @@ All notable changes to Watchtower. The format follows
 - Two-way sync with AniList and Trakt through a background worker.
 - Profiles ("Who's watching?"), PIN and password sign-in, admin user management.
 
+[1.4.0]: https://github.com/example/watchtower/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/example/watchtower/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/example/watchtower/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/example/watchtower/compare/v1.0.0...v1.1.0
