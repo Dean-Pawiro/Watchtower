@@ -459,7 +459,7 @@ export default function Watch() {
 
   // Source picker: Auto (tries the players in order) or one player for this title
   const pill = (active) =>
-    `rounded-full px-3 py-1 text-xs font-medium ring-1 transition ${
+    `rounded-md px-3 py-1 text-xs font-medium ring-1 transition-[box-shadow,color,background-color] duration-150 ${
       active ? 'bg-white text-black ring-white' : 'text-neutral-300 ring-white/15 hover:text-white hover:ring-white/40'
     }`;
   const sourceBar = (
@@ -573,8 +573,8 @@ export default function Watch() {
           className="inline-flex items-center gap-1.5 text-neutral-400 hover:text-white"
         >
           <ListVideo size={14} /> Auto-play next
-          <span className={`relative h-4 w-7 rounded-full transition ${autoNext ? 'bg-accent' : 'bg-white/20'}`}>
-            <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${autoNext ? 'left-3.5' : 'left-0.5'}`} />
+          <span className={`relative h-4 w-7 rounded-full transition-colors duration-150 ${autoNext ? 'bg-accent' : 'bg-white/20'}`}>
+            <span className={`absolute top-0.5 h-3 w-3 left-0.5 rounded-full bg-white transition-transform duration-150 ease-out ${autoNext ? 'translate-x-3' : ''}`} />
           </span>
         </button>
       )}

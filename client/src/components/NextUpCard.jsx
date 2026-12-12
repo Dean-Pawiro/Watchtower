@@ -23,7 +23,7 @@ export default function NextUpCard({ label, title, counting, onPlay, onCancel })
   return (
     <div className="absolute bottom-20 right-4 z-10 w-72 rounded-lg bg-neutral-900/95 p-4 shadow-2xl ring-1 ring-white/10 backdrop-blur sm:right-6">
       <div className="flex items-start justify-between gap-2">
-        <div className="text-xs uppercase tracking-wide text-neutral-400">
+        <div className="text-xs text-neutral-400">
           {counting ? `Next episode in ${left}s` : 'Up next'}
         </div>
         <button onClick={onCancel} aria-label="Close" className="-m-1 p-1 text-neutral-500 hover:text-white">

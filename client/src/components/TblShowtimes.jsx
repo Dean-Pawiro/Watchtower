@@ -28,7 +28,7 @@ export default function TblShowtimes({ tbl }) {
   }
   return (
     <section>
-      <h3 className="mb-3 inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-neutral-400">
+      <h3 className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-neutral-400">
         <Ticket size={16} className="text-accent" /> Playing at TBL Cinemas
       </h3>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

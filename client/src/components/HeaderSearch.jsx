@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router';
-import { ArrowRight, Film } from 'lucide-react';
+import { ArrowRight, Film, Search, X } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { TYPE_LABELS } from '../lib/labels.js';
 
@@ -9,6 +10,7 @@ const SHOWN = 5;
 /**
  * The search box in the header: suggestions while typing (top 5 from /api/search),
  * arrow keys to pick one, Enter or "View all results" opens the search page.
+ * On phones it is a search icon that opens the bar over the header row.
  */
 const HeaderSearch = forwardRef(function HeaderSearch(props, ref) {
   const navigate = useNavigate();
@@ -17,25 +19,43 @@ const HeaderSearch = forwardRef(function HeaderSearch(props, ref) {
   const boxRef = useRef(null);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false); // phones: the bar is open
   const [state, setState] = useState({ q: '', results: [], loading: false });
   const [active, setActive] = useState(-1); // -1: nothing picked; results.length: "View all"
 
-  useImperativeHandle(ref, () => ({ focus: () => inputRef.current?.focus() }));
+  // Show the bar, then focus it in the same tap, so phones open the keyboard.
+  const expand = () => {
+    flushSync(() => setExpanded(true));
+    inputRef.current?.focus();
+  };
+  const collapse = () => {
+    setExpanded(false);
+    setOpen(false);
+    setActive(-1);
+    inputRef.current?.blur();
+  };
+
+  useImperativeHandle(ref, () => ({ focus: expand }));
 
   // Close when the page changes (a suggestion or the search page was opened).
   useEffect(() => {
     setOpen(false);
+    setExpanded(false);
     setActive(-1);
     inputRef.current?.blur();
   }, [location.pathname, location.search]);
 
   // Close on a click outside.
   useEffect(() => {
-    if (!open) return undefined;
-    const onDown = (e) => !boxRef.current?.contains(e.target) && setOpen(false);
+    if (!open && !expanded) return undefined;
+    const onDown = (e) => {
+      if (boxRef.current?.contains(e.target)) return;
+      setOpen(false);
+      setExpanded(false);
+    };
     document.addEventListener('pointerdown', onDown);
     return () => document.removeEventListener('pointerdown', onDown);
-  }, [open]);
+  }, [open, expanded]);
 
   // Debounced suggestions.
   const term = q.trim();
@@ -65,9 +85,7 @@ const HeaderSearch = forwardRef(function HeaderSearch(props, ref) {
 
   const onKeyDown = (e) => {
     if (e.key === 'Escape') {
-      setOpen(false);
-      setActive(-1);
-      inputRef.current?.blur();
+      collapse();
       return;
     }
     if (!showBox) return;
@@ -87,21 +105,58 @@ const HeaderSearch = forwardRef(function HeaderSearch(props, ref) {
   };
 
   return (
-    <form ref={boxRef} onSubmit={submit} className="ml-auto w-full max-w-xs sm:relative" role="search">
-      <input
-        ref={inputRef}
-        value={q}
-        onChange={(e) => { setQ(e.target.value); setOpen(true); }}
-        onFocus={() => { setOpen(true); setActive(-1); }}
-        onKeyDown={onKeyDown}
-        placeholder="Search titles…  ( / )"
-        aria-label="Search titles"
-        aria-expanded={showBox}
-        aria-controls="header-search-list"
-        aria-autocomplete="list"
-        role="combobox"
-        className="w-full rounded-md bg-neutral-900 px-3 py-1.5 text-sm outline-none ring-1 ring-white/10 placeholder:text-neutral-500 focus:ring-white/30"
-      />
+    <>
+    {!expanded && (
+      <button
+        type="button"
+        onClick={expand}
+        aria-label="Search"
+        className="ml-auto rounded-md p-1.5 text-neutral-300 hover:bg-white/5 hover:text-white sm:hidden"
+      >
+        <Search size={18} />
+      </button>
+    )}
+    <form
+      ref={boxRef}
+      onSubmit={submit}
+      role="search"
+      className={`${
+        expanded ? 'absolute inset-0 z-40 flex items-center gap-2 bg-neutral-950 px-4' : 'hidden'
+      } sm:relative sm:inset-auto sm:z-auto sm:ml-auto sm:block sm:w-full sm:max-w-xs sm:bg-transparent sm:px-0`}
+    >
+      <div className="relative min-w-0 flex-1">
+        <input
+          ref={inputRef}
+          value={q}
+          onChange={(e) => { setQ(e.target.value); setOpen(true); }}
+          onFocus={() => { setOpen(true); setActive(-1); }}
+          onKeyDown={onKeyDown}
+          placeholder="Search titles"
+          aria-label="Search titles"
+          aria-expanded={showBox}
+          aria-controls="header-search-list"
+          aria-autocomplete="list"
+          role="combobox"
+          enterKeyHint="search"
+          className="peer w-full rounded-md bg-neutral-900 py-2 pl-3 pr-3 text-base outline-none sm:py-1.5 sm:pr-9 sm:text-sm ring-1 ring-white/10 placeholder:text-neutral-500 focus:ring-white/30"
+        />
+        {!q && (
+          <kbd
+            aria-hidden="true"
+            className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded bg-white/[0.06] px-1.5 font-mono text-xs leading-5 text-neutral-500 ring-1 ring-white/10 peer-focus:hidden max-sm:hidden"
+          >
+            /
+          </kbd>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={collapse}
+        aria-label="Close search"
+        className="shrink-0 rounded-md p-1.5 text-neutral-300 hover:bg-white/5 hover:text-white sm:hidden"
+      >
+        <X size={20} />
+      </button>
       {showBox && (
         <div
           id="header-search-list"
@@ -151,6 +206,7 @@ const HeaderSearch = forwardRef(function HeaderSearch(props, ref) {
         </div>
       )}
     </form>
+    </>
   );
 });
 

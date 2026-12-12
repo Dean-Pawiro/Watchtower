@@ -33,7 +33,7 @@ export default function Avatar({ avatar, name, id, className = 'h-10 w-10', roun
       {Icon ? (
         <Icon className="h-3/5 w-3/5" strokeWidth={1.75} />
       ) : (
-        <span className={`${text} font-bold leading-none`}>{initial || <User />}</span>
+        <span className={`${text} font-semibold leading-none`}>{initial || <User />}</span>
       )}
     </span>
   );

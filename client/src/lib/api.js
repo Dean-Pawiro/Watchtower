@@ -105,6 +105,7 @@ export const api = {
   updateUser: (id, fields) => request('POST', `/users/${id}`, fields),
   adminActivity: ({ user = '', result = '', before = '' } = {}) =>
     request('GET', `/admin/activity?user=${encodeURIComponent(user)}&result=${encodeURIComponent(result)}&before=${encodeURIComponent(before)}`),
+  adminUserWatched: (id) => request('GET', `/admin/users/${id}/watched`),
   adminSessions: () => request('GET', '/admin/sessions'),
   adminSignOut: (id) => request('DELETE', `/admin/sessions/${id}`),
   adminBlocks: () => request('GET', '/admin/blocks'),

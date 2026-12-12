@@ -150,7 +150,7 @@ export default function NotificationBell() {
       >
         <Icon size={18} />
         {data.unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-bold text-white">
+          <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[11px] font-medium leading-none text-white tabular-nums">
             {data.unread > 9 ? '9+' : data.unread}
           </span>
         )}
@@ -161,7 +161,7 @@ export default function NotificationBell() {
           role="menu"
           className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-md bg-neutral-900 text-sm shadow-xl ring-1 ring-white/10"
         >
-          <div className="border-b border-white/5 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-neutral-400">
+          <div className="border-b border-white/5 px-3 py-2 text-xs font-medium text-neutral-400">
             New episodes and releases
           </div>
           <div className="max-h-[28rem] overflow-y-auto">
@@ -194,7 +194,7 @@ export default function NotificationBell() {
             )}
             {data.waiting?.length > 0 && (
               <>
-                <div className="border-y border-white/5 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-neutral-400">
+                <div className="border-y border-white/5 px-3 py-2 text-xs font-medium text-neutral-400">
                   Coming up
                 </div>
                 <ul>

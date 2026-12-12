@@ -193,7 +193,7 @@ export default function Sync() {
       </Link>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Sync</h1>
+          <h1 className="font-display text-4xl leading-none">Sync</h1>
           <p className="text-sm text-neutral-400">
             Watchtower is the source of truth. Changes are sent every minute; your lists are pulled once a day and
             merged so the highest progress wins.

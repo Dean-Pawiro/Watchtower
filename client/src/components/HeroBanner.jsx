@@ -75,7 +75,7 @@ export default function HeroBanner({ heroes, toggle, loading }) {
   ];
 
   const arrow =
-    'absolute top-1/2 z-10 hidden -translate-y-1/2 rounded-full bg-black/40 p-2 text-white opacity-0 backdrop-blur transition hover:bg-black/70 group-hover/hero:opacity-100 md:block';
+    'pointer-events-auto hidden h-8 w-8 place-items-center rounded-md md:grid text-neutral-300 transition-colors duration-150 hover:bg-white/10 hover:text-white';
 
   return (
     <section
@@ -108,38 +108,31 @@ export default function HeroBanner({ heroes, toggle, loading }) {
           draggable={false}
         />
       ))}
-      <div className="absolute inset-0 bg-gradient-to-r from-neutral-950 via-neutral-950/60 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-r from-neutral-950 via-neutral-950/55 to-transparent" />
       <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-transparent to-neutral-950/30" />
 
-      {toggle && <div className="absolute right-4 top-4 z-20 sm:right-6">{toggle}</div>}
-
-      {count > 1 && (
-        <>
-          <button aria-label="Previous" onClick={() => go(-1)} className={`${arrow} left-3`}>
-            <ChevronLeft size={24} />
-          </button>
-          <button aria-label="Next" onClick={() => go(1)} className={`${arrow} right-3`}>
-            <ChevronRight size={24} />
-          </button>
-        </>
+      {toggle && (
+        <div className="page pointer-events-none absolute inset-x-0 top-4 z-20 flex justify-end">
+          <div className="pointer-events-auto">{toggle}</div>
+        </div>
       )}
 
       <div
         key={`${hero.type}-${hero.id}`}
-        className={`relative mx-auto flex h-full max-w-7xl animate-[fadeIn_.6s_ease] flex-col justify-end gap-4 px-4 pb-16 sm:px-6 md:pb-24 ${loading ? 'opacity-50' : ''}`}
+        className={`page relative flex h-full animate-[fadeIn_400ms_var(--ease-out)] flex-col justify-end gap-4 pb-16 md:pb-24 ${loading ? 'opacity-50' : ''}`}
         style={dx ? { transform: `translateX(${dx}px)`, opacity: Math.max(0.3, 1 - Math.abs(dx) / 500) } : undefined}
       >
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
-          #{index + 1} Trending today
+        <p className="text-sm text-neutral-300">
+          <span className="tabular-nums text-neutral-100">#{index + 1}</span> Trending today
         </p>
-        <h1 className="max-w-2xl text-4xl font-bold tracking-tight md:text-6xl">{hero.title}</h1>
+        <h1 className="max-w-3xl font-display text-5xl leading-[1.02] tracking-[-0.01em] md:text-7xl">{hero.title}</h1>
         <Meta className="text-sm text-neutral-300" items={[...meta, hero.genres?.slice(0, 3).join(', ')]} />
-        <p className="line-clamp-3 max-w-xl text-neutral-200">{hero.overview}</p>
+        <p className="line-clamp-3 max-w-xl leading-relaxed text-neutral-300">{hero.overview}</p>
         <div className="flex flex-wrap items-center gap-3 pt-1">
-          <Link to={`/watch/${hero.type}/${hero.id}`} className="inline-flex items-center gap-2 rounded-md bg-white px-5 py-2.5 font-semibold text-black hover:bg-neutral-200">
+          <Link to={`/watch/${hero.type}/${hero.id}`} className="inline-flex items-center gap-2 rounded-md bg-white px-5 py-2.5 font-medium text-black transition-colors duration-150 hover:bg-neutral-200">
             <Play size={18} className="fill-current" /> Play
           </Link>
-          <Link to={`/title/${hero.type}/${hero.id}`} className="rounded-md bg-white/15 px-5 py-2.5 font-semibold backdrop-blur hover:bg-white/25">
+          <Link to={`/title/${hero.type}/${hero.id}`} className="rounded-md bg-black/40 px-5 py-2.5 font-medium ring-1 ring-white/15 transition-colors duration-150 hover:bg-black/60">
             More info
           </Link>
           {hero.trailer_youtube && (
@@ -147,28 +140,34 @@ export default function HeroBanner({ heroes, toggle, loading }) {
               href={`https://www.youtube.com/watch?v=${encodeURIComponent(hero.trailer_youtube)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-2 py-2.5 text-sm text-neutral-300 hover:text-white"
+              className="inline-flex items-center gap-1.5 px-2 py-2.5 text-sm text-neutral-300 transition-colors duration-150 hover:text-white"
             >
               Trailer <ExternalLink size={14} />
             </a>
           )}
           {hero.status && (
-            <span className="rounded bg-accent/90 px-2 py-1 text-xs font-semibold uppercase tracking-wide">{STATUS_LABELS[hero.status]}</span>
+            <span className="rounded bg-accent px-2 py-1 text-xs font-medium">{STATUS_LABELS[hero.status]}</span>
           )}
         </div>
       </div>
 
       {count > 1 && (
-        <div className="absolute bottom-16 right-4 z-10 flex gap-1.5 sm:right-6 md:bottom-24">
+        <div className="page pointer-events-none absolute inset-x-0 bottom-6 z-10 flex items-center justify-end gap-1 md:bottom-24">
+          <button aria-label="Previous" onClick={() => go(-1)} className={`${arrow} mr-2`}>
+            <ChevronLeft size={18} />
+          </button>
           {heroes.map((h, i) => (
             <button
               key={`${h.type}-${h.id}`}
               onClick={() => setIndex(i)}
               aria-label={`Show ${h.title}`}
               aria-current={i === index ? 'true' : undefined}
-              className={`h-1.5 rounded-full transition-all ${i === index ? 'w-6 bg-white' : 'w-1.5 bg-white/40 hover:bg-white/70'}`}
+              className={`pointer-events-auto h-0.5 w-6 rounded-full transition-colors duration-150 ${i === index ? 'bg-white' : 'bg-white/25 hover:bg-white/60'}`}
             />
           ))}
+          <button aria-label="Next" onClick={() => go(1)} className={`${arrow} ml-2`}>
+            <ChevronRight size={18} />
+          </button>
         </div>
       )}
     </section>

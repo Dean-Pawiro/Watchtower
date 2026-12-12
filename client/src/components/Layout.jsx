@@ -20,7 +20,9 @@ function Tabs() {
       key={t.to}
       to={t.to}
       end={t.end}
-      className={({ isActive }) => `shrink-0 ${isActive ? 'font-semibold text-white' : 'hover:text-white'}`}
+      className={({ isActive }) =>
+        `shrink-0 rounded-md px-2.5 py-1.5 transition-colors duration-150 ${isActive ? 'bg-white/[0.07] text-neutral-100' : 'hover:text-neutral-100'}`
+      }
     >
       {t.label}
     </NavLink>
@@ -33,12 +35,12 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 border-b border-white/5 bg-neutral-950/85 backdrop-blur">
-        <div className="relative mx-auto flex max-w-7xl items-center gap-6 px-4 py-3 sm:px-6">
+      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-neutral-950/90 backdrop-blur">
+        <div className="page relative flex h-16 items-center gap-6">
           <Link to="/" className="shrink-0">
-            <img src="/logo.png" alt="Watchtower" className="h-7 w-auto sm:h-8" />
+            <img src="/logo.png" alt="Watchtower" className="h-6 w-auto sm:h-7" />
           </Link>
-          <nav className="hidden gap-5 text-sm text-neutral-400 md:flex">
+          <nav className="hidden gap-1 text-sm text-neutral-400 md:flex">
             <Tabs />
           </nav>
           <HeaderSearch ref={searchRef} />
@@ -47,7 +49,7 @@ export default function Layout() {
             <UserMenu />
           </div>
         </div>
-        <nav className="scrollbar-none flex gap-5 overflow-x-auto px-4 pb-2.5 text-sm text-neutral-400 md:hidden">
+        <nav className="scrollbar-none flex gap-1 overflow-x-auto px-2 pb-2 text-sm text-neutral-400 md:hidden">
           <Tabs />
         </nav>
       </header>
@@ -56,10 +58,14 @@ export default function Layout() {
         <Outlet />
       </main>
 
-      <footer className="space-y-1.5 border-t border-white/5 px-6 py-6 text-center text-xs text-neutral-500">
-        <p>Watchtower does not store any files on its server. All contents are provided by non-affiliated third parties.</p>
-        <p>This product uses the TMDB API but is not endorsed or certified by TMDB. Anime data from AniList.</p>
-        <p className="text-neutral-600">Watchtower v{__APP_VERSION__}</p>
+      <footer className="border-t border-white/[0.06] py-8 text-xs leading-5 text-neutral-500">
+        <div className="page flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p>Watchtower does not store any files on its server. All contents are provided by non-affiliated third parties.</p>
+            <p>This product uses the TMDB API but is not endorsed or certified by TMDB. Anime data from AniList.</p>
+          </div>
+          <p className="shrink-0 tabular-nums text-neutral-600">v{__APP_VERSION__}</p>
+        </div>
       </footer>
     </div>
   );

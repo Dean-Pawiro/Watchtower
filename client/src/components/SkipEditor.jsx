@@ -70,7 +70,7 @@ export default function SkipEditor({ media, skip, auto = [], position, onSaved, 
             <button
               key={k}
               onClick={() => setKind(k)}
-              className={`rounded-full px-3 py-1 text-sm ${k === kind ? 'bg-white text-black' : 'ring-1 ring-white/15 hover:ring-white/40'}`}
+              className={`rounded-md px-3 py-1 text-sm ${k === kind ? 'bg-white text-black' : 'ring-1 ring-white/15 hover:ring-white/40'}`}
             >
               {label}
             </button>

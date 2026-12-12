@@ -27,8 +27,8 @@ export default function MovieWatched({ id, progress, onChange }) {
       onClick={toggle}
       disabled={busy}
       title={watched ? 'Click to undo' : 'Mark as watched without playing'}
-      className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm ring-1 disabled:opacity-50 ${
-        watched ? 'text-emerald-300 ring-emerald-500/40 hover:ring-emerald-400' : 'ring-white/20 hover:ring-white/50'
+      className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm ring-1 transition-[box-shadow,color] duration-150 disabled:opacity-50 ${
+        watched ? 'text-emerald-300 ring-emerald-500/40 hover:ring-emerald-400' : 'text-neutral-300 ring-white/15 hover:text-white hover:ring-white/40'
       }`}
     >
       {watched ? <Check size={16} /> : <Eye size={16} />} {watched ? 'Watched' : 'Mark watched'}

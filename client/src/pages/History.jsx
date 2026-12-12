@@ -153,7 +153,7 @@ export default function History() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      <h1 className="text-2xl font-semibold">History</h1>
+      <h1 className="font-display text-4xl leading-none">History</h1>
       <p className="text-sm text-neutral-400">Every movie and episode you finished, newest first.</p>
 
       <div className="mt-5 flex gap-2">
@@ -161,7 +161,7 @@ export default function History() {
           <button
             key={label}
             onClick={() => setParams(t ? { type: t } : {}, { replace: true })}
-            className={`rounded-full px-3 py-1 text-sm ${
+            className={`rounded-md px-3 py-1.5 text-sm ${
               t === type ? 'bg-white text-black' : 'text-neutral-300 ring-1 ring-white/15 hover:ring-white/40'
             }`}
           >

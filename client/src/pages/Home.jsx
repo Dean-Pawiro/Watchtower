@@ -22,13 +22,13 @@ const HERO_TYPES = [
 /** Small segmented switch. */
 function Pills({ options, value, onChange, className = '' }) {
   return (
-    <div className={`inline-flex rounded-full bg-black/50 p-0.5 text-xs ring-1 ring-white/15 backdrop-blur ${className}`}>
+    <div className={`inline-flex rounded-lg bg-black/50 p-0.5 text-xs ring-1 ring-white/10 backdrop-blur ${className}`}>
       {options.map(([v, label]) => (
         <button
           key={label}
           onClick={() => onChange(v)}
           aria-pressed={v === value}
-          className={`rounded-full px-3 py-1 font-medium transition ${v === value ? 'bg-white text-black' : 'text-neutral-300 hover:text-white'}`}
+          className={`rounded-md px-3 py-1 font-medium transition-colors duration-150 ${v === value ? 'bg-white text-black' : 'text-neutral-300 hover:text-white'}`}
         >
           {label}
         </button>
@@ -51,11 +51,11 @@ function TabbedRow({ rows, renderCards }) {
             key={r.id}
             onClick={() => setActive(r.id)}
             aria-pressed={r.id === row.id}
-            className={`rounded-md px-2 py-0.5 text-lg font-semibold transition md:text-xl ${
+            className={`rounded-md px-2 py-0.5 text-lg font-medium transition-colors duration-150 ${
               r.id === row.id ? 'text-white' : 'text-neutral-500 hover:text-neutral-300'
             }`}
           >
-            {r.title} <span className="text-sm font-normal text-neutral-500">{r.items.length}</span>
+            {r.title} <span className="text-sm font-normal tabular-nums text-neutral-500">{r.items.length}</span>
           </button>
         ))}
       </div>
@@ -134,7 +134,7 @@ Your progress and history are kept. Its AniList and Trakt entries stay too; remo
 
   if (state.loading) {
     return (
-      <div className="space-y-8 px-4 py-8 sm:px-6">
+      <div className="space-y-8 px-gutter py-8">
         <div className="h-[50vh] animate-pulse rounded-lg bg-neutral-900" />
         {[0, 1].map((i) => (
           <div key={i} className="flex gap-4 overflow-hidden">
@@ -172,7 +172,7 @@ Your progress and history are kept. Its AniList and Trakt entries stay too; remo
   const hasPersonal = rows.some((r) => ['continue', 'new_episodes', 'watching', 'watchlist'].includes(r.id));
 
   return (
-    <div className={`space-y-8 pb-12 md:space-y-10 ${hero ? '' : 'pt-8'}`}>
+    <div className={`space-y-10 pb-16 ${hero ? '' : 'pt-8'}`}>
       {hero && (
         <HeroBanner
           heroes={heroList}
@@ -183,9 +183,9 @@ Your progress and history are kept. Its AniList and Trakt entries stay too; remo
         />
       )}
 
-      <div className={`space-y-8 md:space-y-10 ${hero ? 'relative -mt-10 md:-mt-14' : ''}`}>
+      <div className={`space-y-10 ${hero ? 'relative -mt-8 md:-mt-12' : ''}`}>
         {!hasPersonal && (
-          <p className="px-4 text-sm text-neutral-400 sm:px-6">
+          <p className="px-gutter text-sm text-neutral-400">
             Your rows (continue watching, new episodes, watchlist) appear here once you start watching {type ? EMPTY_HINT[type] : ''} or{' '}
             <Link to="/search" className="text-white underline decoration-white/30 underline-offset-4 hover:decoration-white">
               add titles

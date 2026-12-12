@@ -119,7 +119,7 @@ function TextSearch({ params, setParams }) {
             key={t}
             onClick={() => set('type', t, 'all')}
             aria-pressed={type === t}
-            className={`rounded-full px-3 py-1 text-sm ring-1 ${
+            className={`rounded-md px-3 py-1.5 text-sm ring-1 transition-[box-shadow,color,background-color] duration-150 ${
               type === t ? 'bg-white text-black ring-white' : 'text-neutral-300 ring-white/15 hover:ring-white/40'
             }`}
           >
@@ -218,12 +218,12 @@ export default function Search() {
   };
 
   const tab = (active) =>
-    `inline-flex items-center gap-2 border-b-2 px-1 pb-2 text-sm font-semibold transition ${
+    `inline-flex items-center gap-2 border-b-2 px-1 pb-2 text-sm font-medium transition-colors duration-150 ${
       active ? 'border-accent text-white' : 'border-transparent text-neutral-400 hover:text-white'
     }`;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+    <div className="page py-6">
       <div className="mb-5 flex gap-6 border-b border-white/10">
         <button onClick={() => switchTo('text')} className={tab(!advanced)} aria-pressed={!advanced}>
           <SearchIcon size={16} /> Search

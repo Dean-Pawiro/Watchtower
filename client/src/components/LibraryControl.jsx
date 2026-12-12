@@ -37,7 +37,7 @@ export default function LibraryControl({ type, id, library, onChange }) {
         <button
           disabled={busy}
           onClick={() => save({ status: 'plan_to_watch' })}
-          className="inline-flex items-center gap-1.5 rounded-md bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-neutral-200 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-md bg-white/10 px-4 py-2 text-sm font-medium transition-colors duration-150 hover:bg-white/15 disabled:opacity-50"
         >
           <Plus size={16} /> Add to library
         </button>
@@ -47,7 +47,7 @@ export default function LibraryControl({ type, id, library, onChange }) {
   }
 
   const selectCls =
-    'rounded-md bg-neutral-900 px-3 py-2 text-sm ring-1 ring-white/15 outline-none focus:ring-white/40 disabled:opacity-50';
+    'rounded-md bg-neutral-900 px-3 py-2 text-sm ring-1 ring-white/10 outline-none focus:ring-white/40 disabled:opacity-50';
 
   return (
     <div>
@@ -71,7 +71,7 @@ export default function LibraryControl({ type, id, library, onChange }) {
             <option key={n} value={n}>Rating {n}/10</option>
           ))}
         </select>
-        <button disabled={busy} onClick={remove} className="px-2 py-2 text-sm text-neutral-400 hover:text-white disabled:opacity-50">
+        <button disabled={busy} onClick={remove} className="px-2 py-2 text-sm text-neutral-400 transition-colors duration-150 hover:text-white disabled:opacity-50">
           Remove
         </button>
       </div>

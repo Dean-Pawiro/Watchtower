@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Check, Globe, KeyRound, Laptop, Lock, LogOut, Monitor, Play, RefreshCw, ShieldCheck, ShieldOff, Smartphone, Tablet, Trash2,
+  Check, ChevronDown, Globe, History as HistoryIcon, KeyRound, Laptop, Lock, LogOut, Monitor, Play, RefreshCw, ShieldCheck, ShieldOff, Smartphone, Tablet, Trash2,
   TriangleAlert, Unlock, UserPlus, X,
 } from 'lucide-react';
 import { Link } from 'react-router';
@@ -55,7 +55,7 @@ function NowWatching({ w }) {
         <div className="h-12 w-8 shrink-0 rounded bg-neutral-800" />
       )}
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-emerald-300">
+        <div className="flex items-center gap-1 text-xs font-medium text-emerald-300">
           <Play size={10} className="fill-current" /> Watching now
         </div>
         <div className="truncate text-sm text-neutral-100">
@@ -72,6 +72,70 @@ function NowWatching({ w }) {
         </div>
       </div>
     </Link>
+  );
+}
+
+const typeLabel = { movie: 'Movie', tv: 'Series', anime: 'Anime' };
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/** Admin-only: a small overview of what someone has watched, newest first, one line per title. */
+function WatchedOverview({ id }) {
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState(null);
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    api.adminUserWatched(id).then(setData, (e) => setErr(e.message));
+  }, [id]);
+
+  if (err) return <p className="mt-3 text-xs text-red-300 sm:pl-[52px]">{err}</p>;
+  if (!data) return <p className="mt-3 text-xs text-neutral-500 sm:pl-[52px]">Loading…</p>;
+  const { counts, titles } = data;
+  const shown = all ? titles : titles.slice(0, 6);
+  return (
+    <div className="mt-3 sm:pl-[52px]">
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-neutral-400">
+        <span>{plural(counts.movie, 'movie', 'movies')}</span>
+        <span>{plural(counts.tv, 'series', 'series')}</span>
+        <span>{counts.anime} anime</span>
+        <span>{plural(counts.episodes, 'episode', 'episodes')} watched</span>
+      </div>
+      {titles.length === 0 ? (
+        <p className="mt-2 text-xs text-neutral-500">Nothing watched yet.</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-white/5 rounded-md bg-white/[0.02] ring-1 ring-white/10">
+          {shown.map((t) => {
+            const ep = t.type === 'movie' ? null : t.season ? `S${t.season} E${t.episode}` : `Episode ${t.episode}`;
+            const where = t.watched ? 'Finished' : t.duration ? `Stopped at ${clock(t.position)} / ${clock(t.duration)}` : `Stopped at ${clock(t.position)}`;
+            return (
+              <li key={`${t.type}-${t.id}`}>
+                <Link to={`/title/${t.type}/${t.id}`} className="flex items-center gap-2.5 p-1.5 pr-3 hover:bg-white/[0.03]">
+                  <div className="h-10 w-7 shrink-0 overflow-hidden rounded bg-neutral-800">
+                    {t.poster && (
+                      <img src={t.poster} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} className="h-full w-full object-cover" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm text-neutral-100">
+                      {t.title}
+                      {ep && <span className="text-neutral-400"> · {ep}</span>}
+                    </div>
+                    <div className="truncate text-[11px] text-neutral-500">
+                      {typeLabel[t.type]} · {where}
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-[11px] text-neutral-500">{ago(t.at)}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {titles.length > 6 && (
+        <button onClick={() => setAll(!all)} className="mt-1.5 text-xs text-neutral-400 hover:text-white">
+          {all ? 'Show less' : `Show all ${titles.length}${titles.length >= 40 ? ' latest' : ''}`}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -136,7 +200,7 @@ export default function UsersAdmin() {
   if (!user.is_admin) {
     return (
       <div className="mx-auto max-w-4xl space-y-5 px-4 py-8 sm:px-6">
-        <h1 className="text-2xl font-semibold">Settings</h1>
+        <h1 className="font-display text-4xl leading-none">Settings</h1>
         <SettingsTabs />
         <p className="text-neutral-400">Only admins can see this page.</p>
       </div>
@@ -146,7 +210,7 @@ export default function UsersAdmin() {
   return (
     <div className="mx-auto max-w-4xl space-y-5 px-4 py-8 sm:px-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Settings</h1>
+        <h1 className="font-display text-4xl leading-none">Settings</h1>
         <button onClick={reload} className={ghost} title="Reload everything">
           <RefreshCw size={13} /> Refresh
         </button>
@@ -190,6 +254,7 @@ function Users({ me, tick, onChange }) {
   const [backup, setBackup] = useState(null);
   const [form, setForm] = useState({ username: '', display_name: '', password: '', is_admin: false });
   const [resetFor, setResetFor] = useState(null);
+  const [profileFor, setProfileFor] = useState(null);
   const [newPassword, setNewPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
@@ -309,6 +374,14 @@ function Users({ me, tick, onChange }) {
                   </div>
                 </div>
                 <div className="flex basis-full flex-wrap gap-1.5 sm:basis-auto">
+                  <button
+                    onClick={() => setProfileFor(profileFor === u.id ? null : u.id)}
+                    aria-expanded={profileFor === u.id}
+                    className={`${ghost} ${profileFor === u.id ? 'text-white ring-white/40' : ''}`}
+                  >
+                    <HistoryIcon size={12} /> Watched
+                    <ChevronDown size={12} className={`transition-transform duration-150 ${profileFor === u.id ? 'rotate-180' : ''}`} />
+                  </button>
                   <button disabled={busy} onClick={() => { setResetFor(u); setNewPassword(''); }} className={ghost}>
                     <KeyRound size={12} /> Password
                   </button>
@@ -329,6 +402,7 @@ function Users({ me, tick, onChange }) {
                   )}
                 </div>
               </div>
+              {profileFor === u.id && <WatchedOverview id={u.id} />}
               {resetFor?.id === u.id && (
                 <form onSubmit={resetPassword} className="mt-3 flex flex-wrap gap-2 pl-[52px]">
                   <PasswordInput
@@ -593,7 +667,7 @@ function Activity({ tick }) {
                 <span className={`h-2 w-2 shrink-0 rounded-full ${e.success ? 'bg-emerald-400' : 'bg-red-400'}`} aria-label={e.success ? 'good' : 'failed'} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-1.5 text-neutral-100">
-                    <span>{e.user ? e.user.name : <span className="italic text-neutral-400">unknown user</span>}</span>
+                    <span>{e.user ? e.user.name : <span className="text-neutral-500">unknown user</span>}</span>
                     <span className={e.success ? 'text-neutral-400' : 'text-red-300'}>
                       {e.success ? `signed in with ${METHODS[e.method] || e.method}` : REASONS[e.reason] || 'Failed'}
                     </span>

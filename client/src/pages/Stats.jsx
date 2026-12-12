@@ -12,7 +12,7 @@ function Tile({ label, value, hint }) {
   return (
     <div className="rounded-lg bg-neutral-900/70 p-4 ring-1 ring-white/10">
       <div className="text-xs text-neutral-500">{label}</div>
-      <div className="mt-1 text-3xl font-semibold tabular-nums">{value}</div>
+      <div className="mt-1 text-3xl font-medium tabular-nums">{value}</div>
       {hint && <div className="mt-0.5 text-xs text-neutral-500">{hint}</div>}
     </div>
   );
@@ -28,8 +28,8 @@ function MonthChart({ months }) {
   return (
     <section className="rounded-lg bg-neutral-900/70 p-5 ring-1 ring-white/10">
       <div className="flex items-center justify-between">
-        <h2 className="font-semibold">Hours watched per month</h2>
-        <button onClick={() => setTable((t) => !t)} className="inline-flex items-center gap-1.5 text-xs text-neutral-400 hover:text-white">
+        <h2 className="font-medium">Hours watched per month</h2>
+        <button onClick={() => setTable((t) => !t)} className="inline-flex items-center gap-1.5 text-xs text-neutral-400 transition-colors duration-150 hover:text-white">
           <Table2 size={14} /> {table ? 'Show chart' : 'Show table'}
         </button>
       </div>
@@ -51,7 +51,7 @@ function MonthChart({ months }) {
         </table>
       ) : (
         <div className="relative mt-6">
-          <div className="flex h-44 items-end gap-0.5 border-b border-white/15">
+          <div className="flex h-44 items-end gap-0.5 border-b border-white/10">
             {months.map((m) => {
               const h = (m.hours / max) * 100;
               return (
@@ -67,14 +67,14 @@ function MonthChart({ months }) {
                     </span>
                   )}
                   <div
-                    className={`w-full max-w-6 rounded-t-[4px] bg-accent transition-opacity ${hover && hover !== m ? 'opacity-50' : ''}`}
+                    className={`w-full max-w-6 rounded-t-[4px] transition-opacity duration-150 bg-accent ${hover && hover !== m ? 'opacity-50' : ''}`}
                     style={{ height: m.hours > 0 ? `max(${h}%, 2px)` : 0 }}
                   />
                 </div>
               );
             })}
           </div>
-          <div className="mt-1.5 flex gap-0.5 text-[11px] text-neutral-500">
+          <div className="mt-1.5 flex gap-0.5 text-xs text-neutral-500">
             {months.map((m) => (
               <div key={m.month} className="flex-1 text-center">{monthShort.format(asDate(m.month))}</div>
             ))}
@@ -91,19 +91,19 @@ function MonthChart({ months }) {
   );
 }
 
-/** Horizontal bars, one hue, count at the bar end. */
+/** Horizontal bars, grey with the top genre in red, count at the bar end. */
 function Genres({ genres }) {
   const max = Math.max(1, ...genres.map((g) => g.titles));
   return (
     <section className="rounded-lg bg-neutral-900/70 p-5 ring-1 ring-white/10">
-      <h2 className="font-semibold">Top genres</h2>
+      <h2 className="font-medium">Top genres</h2>
       <p className="text-xs text-neutral-500">Titles you are watching or finished</p>
       <ul className="mt-4 space-y-2">
-        {genres.map((g) => (
+        {genres.map((g, i) => (
           <li key={g.genre} className="grid grid-cols-[7rem_1fr] items-center gap-3 text-sm" title={`${g.genre}: ${g.titles} titles`}>
             <span className="truncate text-neutral-300">{g.genre}</span>
             <div className="flex items-center gap-2">
-              <div className="h-3 rounded-r-[4px] bg-accent" style={{ width: `${(g.titles / max) * 85}%` }} />
+              <div className={`h-2 rounded-r-[4px] ${i === 0 ? 'bg-accent' : 'bg-neutral-600'}`} style={{ width: `${(g.titles / max) * 85}%` }} />
               <span className="text-xs tabular-nums text-neutral-400">{g.titles}</span>
             </div>
           </li>
@@ -131,9 +131,9 @@ export default function Stats() {
   const hasHistory = months.some((m) => m.plays > 0);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 px-4 py-8 sm:px-6">
+    <div className="page space-y-5 py-8">
       <div>
-        <h1 className="text-2xl font-semibold">Stats</h1>
+        <h1 className="font-display text-4xl leading-none">Stats</h1>
         <p className="text-sm text-neutral-400">
           Hours are estimates where the length isn't known (imports and manual marks).{' '}
           <Link to="/history" className="text-neutral-200 underline hover:text-white">See your full history</Link>
@@ -158,10 +158,10 @@ export default function Stats() {
         </div>
         <div className="space-y-5">
           <section className="rounded-lg bg-neutral-900/70 p-5 ring-1 ring-white/10">
-            <h2 className="inline-flex items-center gap-2 font-semibold"><Flame size={16} className="text-accent" /> Streak</h2>
+            <h2 className="inline-flex items-center gap-2 font-medium"><Flame size={16} className="text-accent" /> Streak</h2>
             <div className="mt-3 flex gap-8">
-              <div><div className="text-3xl font-semibold tabular-nums">{streak.current}</div><div className="text-xs text-neutral-500">days now</div></div>
-              <div><div className="text-3xl font-semibold tabular-nums">{streak.longest}</div><div className="text-xs text-neutral-500">longest</div></div>
+              <div><div className="text-3xl font-medium tabular-nums">{streak.current}</div><div className="text-xs text-neutral-500">days now</div></div>
+              <div><div className="text-3xl font-medium tabular-nums">{streak.longest}</div><div className="text-xs text-neutral-500">longest</div></div>
             </div>
           </section>
           {genres.length > 0 && <Genres genres={genres} />}
@@ -169,23 +169,23 @@ export default function Stats() {
       </div>
 
       <section className="rounded-lg bg-gradient-to-br from-accent/25 to-neutral-900 p-6 ring-1 ring-white/10">
-        <h2 className="text-lg font-semibold">Your {year.year}</h2>
+        <h2 className="text-lg font-medium">Your {year.year}</h2>
         <div className="mt-4 flex flex-wrap items-center gap-8">
           {year.top_title && (
             <Link to={`/title/${year.top_title.type}/${year.top_title.id}`} className="flex items-center gap-3">
               {year.top_title.poster && <img src={year.top_title.poster} alt="" className="h-24 w-16 rounded object-cover" />}
               <div>
                 <div className="text-xs text-neutral-400">Most watched</div>
-                <div className="font-semibold">{year.top_title.title}</div>
+                <div className="font-medium">{year.top_title.title}</div>
                 <div className="text-xs text-neutral-400">{year.top_title.plays} plays</div>
               </div>
             </Link>
           )}
-          <div><div className="text-3xl font-semibold tabular-nums">{num.format(year.hours)}</div><div className="text-xs text-neutral-400">hours</div></div>
-          <div><div className="text-3xl font-semibold tabular-nums">{num.format(year.plays)}</div><div className="text-xs text-neutral-400">episodes and movies</div></div>
-          <div><div className="text-3xl font-semibold tabular-nums">{year.finished}</div><div className="text-xs text-neutral-400">titles finished</div></div>
+          <div><div className="text-3xl font-medium tabular-nums">{num.format(year.hours)}</div><div className="text-xs text-neutral-400">hours</div></div>
+          <div><div className="text-3xl font-medium tabular-nums">{num.format(year.plays)}</div><div className="text-xs text-neutral-400">episodes and movies</div></div>
+          <div><div className="text-3xl font-medium tabular-nums">{year.finished}</div><div className="text-xs text-neutral-400">titles finished</div></div>
           {year.busiest_month && (
-            <div><div className="text-xl font-semibold">{monthLong.format(asDate(year.busiest_month))}</div><div className="text-xs text-neutral-400">busiest month</div></div>
+            <div><div className="text-xl font-medium">{monthLong.format(asDate(year.busiest_month))}</div><div className="text-xs text-neutral-400">busiest month</div></div>
           )}
         </div>
       </section>

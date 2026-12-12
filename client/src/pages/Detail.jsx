@@ -21,8 +21,8 @@ function Providers({ providers }) {
   if (!groups.length) return null;
   return (
     <section>
-      <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-400">
-        Where to watch <span className="font-normal normal-case text-neutral-500">({providers.region}, via JustWatch)</span>
+      <h3 className="mb-2 text-sm font-medium text-neutral-400">
+        Where to watch <span className="font-normal text-neutral-500">({providers.region}, via JustWatch)</span>
       </h3>
       <div className="space-y-2">
         {groups.map(([label, list]) => (
@@ -74,21 +74,21 @@ export default function Detail() {
   return (
     <div>
       <div className="relative">
-        <div className="absolute inset-0 h-[60vh] overflow-hidden">
-          {m.backdrop && <img src={m.backdrop} alt="" className="h-full w-full object-cover opacity-40" />}
+        <div className="absolute inset-0 h-[70vh] overflow-hidden">
+          {m.backdrop && <img src={m.backdrop} alt="" className="h-full w-full object-cover opacity-45" />}
           <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/70 to-neutral-950/20" />
           <div className="absolute inset-0 bg-gradient-to-r from-neutral-950/90 to-transparent" />
         </div>
 
-        <div className="relative mx-auto flex max-w-7xl flex-col gap-8 px-4 pt-16 sm:px-6 md:flex-row md:pt-28">
-          <div className="w-44 shrink-0 md:w-60">
-            {m.poster && <img src={m.poster} alt="" className="w-full rounded-lg shadow-2xl ring-1 ring-white/10" />}
+        <div className="page relative flex flex-col gap-8 pt-16 md:flex-row md:gap-12 md:pt-32">
+          <div className="w-44 shrink-0 md:w-64">
+            {m.poster && <img src={m.poster} alt="" className="w-full rounded-xl shadow-[0_24px_48px_rgba(0,0,0,0.5)] ring-1 ring-white/10" />}
           </div>
-          <div className="max-w-3xl space-y-4">
+          <div className="max-w-3xl space-y-5">
             <div>
-              <h1 className="text-3xl font-bold tracking-tight md:text-5xl">{m.title}</h1>
+              <h1 className="font-display text-5xl leading-[1.02] md:text-7xl">{m.title}</h1>
               {m.original_title && m.original_title !== m.title && (
-                <p className="mt-1 text-neutral-400">{m.original_title}</p>
+                <p className="mt-2 text-neutral-400">{m.original_title}</p>
               )}
             </div>
             <Meta className="text-sm text-neutral-300" items={facts} />
@@ -101,18 +101,18 @@ export default function Detail() {
             {m.genres.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {m.genres.map((g) => (
-                  <span key={g} className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs">{g}</span>
+                  <span key={g} className="rounded-md px-2 py-0.5 text-xs text-neutral-300 ring-1 ring-white/10">{g}</span>
                 ))}
               </div>
             )}
-            {m.tagline && <p className="italic text-neutral-400">{m.tagline}</p>}
-            <p className="whitespace-pre-line leading-relaxed text-neutral-200">{m.overview || 'No overview available.'}</p>
+            {m.tagline && <p className="font-display text-2xl font-light leading-tight text-neutral-300">{m.tagline}</p>}
+            <p className="max-w-2xl whitespace-pre-line leading-relaxed text-neutral-300">{m.overview || 'No overview available.'}</p>
             {m.studios?.length > 0 && <p className="text-sm text-neutral-400">Studio: {m.studios.join(', ')}</p>}
 
-            <div className="flex flex-wrap items-start gap-3 pt-2">
+            <div className="flex flex-wrap items-start gap-x-3 gap-y-7 pt-2">
               <Link
                 to={`/watch/${m.type}/${m.type === 'anime' ? m.anilist_id : m.tmdb_id}`}
-                className="inline-flex items-center gap-2 rounded-md bg-accent px-5 py-2 text-sm font-semibold hover:brightness-110"
+                className="inline-flex items-center gap-2 rounded-md bg-accent px-5 py-2 text-sm font-medium transition-[filter] duration-150 hover:brightness-110"
               >
                 <Play size={16} className="fill-current" /> {progress.length ? 'Continue' : 'Play'}
               </Link>
@@ -124,7 +124,7 @@ export default function Detail() {
                   href={`https://www.youtube.com/watch?v=${encodeURIComponent(m.trailer_youtube)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm ring-1 ring-white/20 hover:ring-white/50"
+                  className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm text-neutral-300 ring-1 ring-white/15 transition-[box-shadow,color] duration-150 hover:text-white hover:ring-white/40"
                 >
                   <Clapperboard size={16} /> Trailer
                 </a>
@@ -134,16 +134,16 @@ export default function Detail() {
         </div>
       </div>
 
-      <div className="relative mx-auto max-w-7xl space-y-12 px-4 py-12 sm:px-6">
+      <div className="page relative space-y-14 py-14">
         <TblShowtimes tbl={state.data.tbl} />
         <Providers providers={m.providers} />
 
         {m.links?.length > 0 && (
           <section>
-            <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-400">Official streams</h3>
+            <h3 className="mb-2 text-sm font-medium text-neutral-400">Official streams</h3>
             <div className="flex flex-wrap gap-2">
               {m.links.map((l) => (
-                <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className="rounded-md bg-white/10 px-3 py-1 text-sm hover:bg-white/20">
+                <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className="rounded-md bg-white/10 px-3 py-1 text-sm transition-colors duration-150 hover:bg-white/20">
                   {l.site}
                 </a>
               ))}
@@ -153,14 +153,14 @@ export default function Detail() {
 
         {m.type !== 'movie' && (
           <section>
-            <h2 className="mb-4 text-xl font-semibold">Episodes</h2>
+            <h2 className="mb-4 text-xl font-medium">Episodes</h2>
             <EpisodeList media={m} progress={progress} onChange={setUserState} />
           </section>
         )}
 
         {m.cast.length > 0 && (
           <section>
-            <h2 className="mb-4 text-xl font-semibold">{m.type === 'anime' ? 'Characters' : 'Cast'}</h2>
+            <h2 className="mb-4 text-xl font-medium">{m.type === 'anime' ? 'Characters' : 'Cast'}</h2>
             <div className="scrollbar-none flex gap-4 overflow-x-auto pb-2">
               {m.cast.map((c, i) => (
                 <div key={`${c.name}-${i}`} className="w-24 shrink-0 text-center">
@@ -177,7 +177,7 @@ export default function Detail() {
 
         {m.recommendations.length > 0 && (
           <section>
-            <h2 className="mb-4 text-xl font-semibold">More like this</h2>
+            <h2 className="mb-4 text-xl font-medium">More like this</h2>
             <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
               {m.recommendations.map((r) => (
                 <PosterCard key={`${r.type}-${r.id}`} item={r} />

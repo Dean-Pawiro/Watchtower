@@ -98,15 +98,15 @@ export function MediaInfo({ media: m, href, library, onLibrary }) {
       </Link>
       <div className="min-w-0 flex-1 space-y-3">
         <div>
-          <Link to={href} className="text-xl font-bold hover:underline md:text-2xl">
+          <Link to={href} className="text-xl font-medium hover:underline md:text-2xl">
             {m.title}
           </Link>
-          {m.original_title && m.original_title !== m.title && <p className="text-sm italic text-neutral-400">{m.original_title}</p>}
+          {m.original_title && m.original_title !== m.title && <p className="text-sm text-neutral-400">{m.original_title}</p>}
         </div>
         {m.genres?.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {m.genres.map((g) => (
-              <span key={g} className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs">
+              <span key={g} className="rounded bg-white/[0.08] px-2 py-0.5 text-xs text-neutral-300">
                 {g}
               </span>
             ))}
@@ -162,7 +162,7 @@ export function Related({ media }) {
 
   return (
     <section>
-      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-neutral-400">{anime ? 'Related' : 'Similar shows'}</h2>
+      <h2 className="mb-3 text-sm font-medium text-neutral-400">{anime ? 'Related' : 'Similar shows'}</h2>
       <div className="space-y-2">
         {items.map((r) => (
           <Link
@@ -193,7 +193,7 @@ export function MoreLikeThis({ items }) {
   if (!items?.length) return null;
   return (
     <section className="pt-2">
-      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-neutral-400">More like this</h2>
+      <h2 className="mb-3 text-sm font-medium text-neutral-400">More like this</h2>
       <div className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
         {items.map((r) => (
           <PosterCard key={`${r.type}-${r.id}`} item={r} />

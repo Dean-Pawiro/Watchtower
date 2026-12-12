@@ -155,7 +155,7 @@ export default function MyList() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      <h1 className="text-2xl font-semibold">My list</h1>
+      <h1 className="font-display text-4xl leading-none">My list</h1>
 
       <div className="scrollbar-none mt-5 flex gap-1 overflow-x-auto border-b border-white/10">
         {STATUSES.map((s) => (
@@ -176,7 +176,7 @@ export default function MyList() {
           <button
             key={label}
             onClick={() => set({ type: t })}
-            className={`rounded-full px-3 py-1 text-sm ${
+            className={`rounded-md px-3 py-1.5 text-sm ${
               t === type ? 'bg-white text-black' : 'text-neutral-300 ring-1 ring-white/15 hover:ring-white/40'
             }`}
           >

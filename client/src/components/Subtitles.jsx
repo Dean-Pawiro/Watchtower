@@ -149,7 +149,7 @@ export function SubtitlePanel({ subs, fileName, rareTimes, onClose }) {
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button
             onClick={() => subs.setOn(!subs.on)}
-            className={`rounded-full px-3 py-1 text-sm ${subs.on ? 'bg-white text-black' : 'ring-1 ring-white/15 hover:ring-white/40'}`}
+            className={`rounded-md px-3 py-1 text-sm ${subs.on ? 'bg-white text-black' : 'ring-1 ring-white/15 hover:ring-white/40'}`}
           >
             {subs.on ? 'On' : 'Off'}
           </button>

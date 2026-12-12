@@ -10,14 +10,16 @@ import PasswordInput from '../components/PasswordInput.jsx';
 const input =
   'w-full rounded-md bg-neutral-900 px-3 py-2 text-sm outline-none ring-1 ring-white/10 placeholder:text-neutral-600 focus:ring-white/30';
 const button =
-  'inline-flex items-center gap-1.5 rounded-md bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-neutral-200 disabled:opacity-50';
+  'inline-flex items-center gap-1.5 rounded-md bg-white px-4 py-2 text-sm font-medium text-black transition-colors duration-150 hover:bg-neutral-200 disabled:opacity-50';
 
 function Section({ title, children, description }) {
   return (
-    <section className="rounded-lg bg-neutral-900/70 p-5 ring-1 ring-white/10">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {description && <p className="mt-0.5 text-sm text-neutral-400">{description}</p>}
-      <div className="mt-4">{children}</div>
+    <section className="grid gap-x-8 gap-y-4 border-t border-white/[0.06] py-8 md:grid-cols-[13rem_minmax(0,1fr)]">
+      <div>
+        <h2 className="text-lg font-medium">{title}</h2>
+        {description && <p className="mt-1 text-sm leading-relaxed text-neutral-400">{description}</p>}
+      </div>
+      <div>{children}</div>
     </section>
   );
 }
@@ -160,7 +162,7 @@ function YourData() {
         <button onClick={download} disabled={!!busy} className={button}>
           <Download size={16} /> {busy === 'export' ? 'Preparing…' : 'Export'}
         </button>
-        <label className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-4 py-2 text-sm ring-1 ring-white/20 hover:ring-white/50 ${busy ? 'pointer-events-none opacity-50' : ''}`}>
+        <label className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-4 py-2 text-sm text-neutral-200 ring-1 ring-white/15 transition-[box-shadow] duration-150 hover:ring-white/40 ${busy ? 'pointer-events-none opacity-50' : ''}`}>
           <Upload size={16} /> {busy === 'import' ? 'Importing…' : 'Import'}
           <input type="file" accept="application/json,.json" onChange={upload} className="hidden" />
         </label>
@@ -173,20 +175,23 @@ function YourData() {
 export default function Settings() {
   const { user } = useAuth();
   return (
-    <div className="mx-auto max-w-3xl space-y-5 px-4 py-8 sm:px-6">
-      <h1 className="text-2xl font-semibold">Settings</h1>
-      <SettingsTabs />
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 [&>section:first-of-type]:border-t-0">
+      <h1 className="font-display text-4xl leading-none">Settings</h1>
+      <div className="mt-5">
+        <SettingsTabs />
+      </div>
 
       <ProfileSection />
       <UnlockSection />
 
-      <Link to="/sync" className="flex items-center justify-between rounded-lg bg-neutral-900/70 p-5 ring-1 ring-white/10 hover:ring-white/25">
-        <div>
-          <h2 className="text-lg font-semibold">Linked accounts</h2>
-          <p className="text-sm text-neutral-400">Connect AniList and Trakt, and see what is waiting to sync.</p>
-        </div>
-        <ChevronRight size={20} className="text-neutral-500" />
-      </Link>
+      <Section title="Linked accounts" description="Connect AniList and Trakt, and see what is waiting to sync.">
+        <Link
+          to="/sync"
+          className="inline-flex items-center gap-1.5 rounded-md px-4 py-2 text-sm text-neutral-200 ring-1 ring-white/15 transition-[box-shadow] duration-150 hover:ring-white/40"
+        >
+          Open sync <ChevronRight size={16} />
+        </Link>
+      </Section>
 
       <WatchedThreshold />
       <ChangePassword />

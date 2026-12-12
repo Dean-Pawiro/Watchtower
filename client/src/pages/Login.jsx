@@ -73,7 +73,7 @@ export default function Login() {
     <Backdrop>
       <div className="w-full max-w-3xl text-center">
         <img src="/logo.png" alt="Watchtower" className="mx-auto h-8 w-auto" />
-        <h1 className="mt-10 text-3xl font-semibold sm:text-4xl">Who's watching?</h1>
+        <h1 className="mt-10 font-display text-4xl sm:text-5xl">Who's watching?</h1>
         {profiles === null ? (
           <p className="mt-10 text-neutral-500">Loading…</p>
         ) : (
@@ -84,13 +84,13 @@ export default function Login() {
                   onClick={() => setPicked(p)}
                   className="group flex w-24 flex-col items-center gap-3 outline-none sm:w-32"
                 >
-                  <span className="relative block rounded-lg ring-white transition group-hover:ring-4 group-focus-visible:ring-4">
+                  <span className="relative block rounded-lg ring-white transition-shadow duration-150 group-hover:ring-4 group-focus-visible:ring-4">
                     <Avatar avatar={p.avatar} name={p.name} id={p.id} className="h-24 w-24 sm:h-32 sm:w-32" rounded="rounded-lg" text="text-4xl sm:text-5xl" />
                     {p.unlock === 'pin' && (
                       <Lock size={14} className="absolute bottom-1.5 right-1.5 text-white/80 drop-shadow" aria-label="PIN" />
                     )}
                   </span>
-                  <span className="w-full truncate text-sm text-neutral-400 group-hover:text-white sm:text-base">{p.name}</span>
+                  <span className="w-full truncate text-sm text-neutral-400 transition-colors duration-150 group-hover:text-white sm:text-base">{p.name}</span>
                 </button>
               </li>
             ))}
@@ -150,7 +150,7 @@ function Unlock({ profile, signIn, captcha, onBack }) {
     <Backdrop>
       <form onSubmit={submit} className="w-full max-w-xs text-center">
         <Avatar avatar={profile.avatar} name={profile.name} id={profile.id} className="mx-auto h-24 w-24" rounded="rounded-lg" text="text-4xl" />
-        <h1 className="mt-4 text-2xl font-semibold">{profile.name}</h1>
+        <h1 className="mt-4 font-display text-3xl">{profile.name}</h1>
         <p className="mt-1 text-sm text-neutral-400">{pinMode ? 'Enter your PIN' : 'Enter your password'}</p>
 
         {pinMode ? (
@@ -181,7 +181,7 @@ function Unlock({ profile, signIn, captcha, onBack }) {
         {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
         <button
           disabled={busy || (pinMode ? value.length < 4 : !value)}
-          className="mt-5 w-full rounded-md bg-accent py-2 font-semibold hover:brightness-110 disabled:opacity-50"
+          className="mt-5 w-full rounded-md bg-accent py-2 font-medium transition-[filter,opacity] duration-150 hover:brightness-110 disabled:opacity-50"
         >
           {busy ? 'Signing in…' : 'Continue'}
         </button>
@@ -244,7 +244,7 @@ function ClassicLogin({ signIn, captcha, onBack }) {
           <PasswordInput id="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
         </div>
         {error && <p className="text-sm text-red-400">{error}</p>}
-        <button disabled={busy || !username || !password} className="w-full rounded-md bg-accent py-2 font-semibold hover:brightness-110 disabled:opacity-50">
+        <button disabled={busy || !username || !password} className="w-full rounded-md bg-accent py-2 font-medium transition-[filter,opacity] duration-150 hover:brightness-110 disabled:opacity-50">
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
         {onBack && (

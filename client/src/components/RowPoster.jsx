@@ -25,7 +25,7 @@ export default function RowPoster({ item, onRemove, removeLabel }) {
   return (
     <div className={`group relative w-32 shrink-0 snap-start sm:w-36 md:w-40 ${removing ? 'opacity-50' : ''}`}>
       <Link to={`/title/${item.type}/${item.id}`} title={item.title} className="block">
-        <div className="relative aspect-[2/3] overflow-hidden rounded-md bg-neutral-900 ring-1 ring-white/5 transition duration-200 group-hover:ring-white/40">
+        <div className="relative aspect-[2/3] overflow-hidden rounded-md bg-neutral-900 ring-1 ring-white/5 transition-shadow duration-150 group-hover:ring-white/40">
           {item.poster ? (
             <img src={item.poster} alt="" loading="lazy" className="h-full w-full object-cover" />
           ) : (
@@ -33,14 +33,14 @@ export default function RowPoster({ item, onRemove, removeLabel }) {
           )}
 
           {/* hover card */}
-          <div className="absolute inset-0 flex flex-col justify-end opacity-0 transition duration-200 group-hover:opacity-100 group-has-[a:focus-visible]:opacity-100">
+          <div className="absolute inset-0 flex flex-col justify-end opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100 group-has-[a:focus-visible]:opacity-100">
             {item.backdrop && <img src={item.backdrop} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
             <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-black/10" />
             <div className="relative space-y-1 p-2.5">
-              <div className="line-clamp-3 text-sm font-semibold leading-tight">{item.title}</div>
+              <div className="line-clamp-3 text-sm font-medium leading-tight">{item.title}</div>
               <Meta className="text-[11px] text-neutral-300" items={meta} />
               {item.status && (
-                <span className="inline-block rounded bg-accent/90 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
+                <span className="inline-block rounded bg-accent px-1.5 py-0.5 text-[11px] font-medium leading-4">
                   {STATUS_LABELS[item.status]}
                 </span>
               )}
@@ -49,14 +49,14 @@ export default function RowPoster({ item, onRemove, removeLabel }) {
 
           {item.tbl_next && (
             <span
-              className="absolute bottom-1.5 left-1.5 rounded bg-accent/90 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums group-hover:hidden"
+              className="absolute bottom-1.5 left-1.5 rounded bg-accent px-1.5 py-0.5 text-[11px] font-medium leading-4 tabular-nums group-hover:hidden"
               title="Next showing at TBL Cinemas"
             >
               {nextShowing(item.tbl_next)}
             </span>
           )}
           {item.watched_eps > 0 && (
-            <span className="absolute bottom-1.5 left-1.5 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold group-hover:hidden">
+            <span className="absolute bottom-1.5 left-1.5 rounded bg-black/75 px-1.5 py-0.5 text-[11px] font-medium leading-4 group-hover:hidden">
               {item.watched_eps} ep watched
             </span>
           )}
@@ -80,7 +80,7 @@ export default function RowPoster({ item, onRemove, removeLabel }) {
           disabled={removing}
           aria-label={`Remove ${item.title} ${removeLabel}`}
           title={`Remove ${removeLabel}`}
-          className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-black/70 text-neutral-200 opacity-100 ring-1 ring-white/20 transition hover:bg-black hover:text-white focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+          className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-black/70 text-neutral-200 opacity-100 ring-1 ring-white/20 transition-[opacity,background-color,color] duration-150 hover:bg-black hover:text-white focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
         >
           <X size={16} />
         </button>

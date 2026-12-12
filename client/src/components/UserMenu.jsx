@@ -44,7 +44,7 @@ export default function UserMenu() {
       >
         <Avatar avatar={user.avatar} name={user.display_name} id={user.id} className="h-7 w-7" rounded="rounded" text="text-sm" />
         <span className="hidden max-w-32 truncate md:inline">{user.display_name}</span>
-        <ChevronDown size={14} className={`transition ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={14} className={`transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (

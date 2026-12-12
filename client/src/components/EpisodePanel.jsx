@@ -23,7 +23,7 @@ function EpisodeRow({ href, number, title, overview, date, thumb, current, progr
       {!compact && (
         <div className="relative aspect-video w-32 shrink-0 overflow-hidden rounded bg-neutral-800">
           {thumb && <img src={thumb} alt="" loading="lazy" className="h-full w-full object-cover" />}
-          <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold">EP {number}</span>
+          <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[11px] font-medium leading-4">Ep {number}</span>
           {pct > 0 && (
             <div className="absolute inset-x-0 bottom-0 h-0.5 bg-white/20">
               <div className="h-full bg-accent" style={{ width: `${pct}%` }} />
@@ -43,7 +43,7 @@ function EpisodeRow({ href, number, title, overview, date, thumb, current, progr
     </>
   );
 
-  const cls = `flex gap-3 rounded-md p-1.5 transition ${
+  const cls = `flex gap-3 rounded-md p-1.5 transition-colors duration-150 ${
     current ? 'bg-accent/25 ring-1 ring-accent' : future ? 'opacity-40' : 'hover:bg-white/5'
   } ${compact ? 'items-center' : ''}`;
 
@@ -226,7 +226,7 @@ export function AnimeSeasons({ anilistId }) {
   if (!seasons || seasons.length < 2) return null;
   return (
     <section>
-      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-neutral-400">Seasons</h2>
+      <h2 className="mb-3 text-sm font-medium text-neutral-400">Seasons</h2>
       <div className="grid grid-cols-2 gap-2">
         {seasons.map((s, i) => {
           const current = s.id === Number(anilistId);
@@ -242,8 +242,8 @@ export function AnimeSeasons({ anilistId }) {
               {s.poster && <img src={s.poster} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-50" />}
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 to-black/10" />
               <div className="relative min-w-0">
-                {current && <span className="mb-0.5 inline-block rounded bg-accent px-1 text-[9px] font-bold uppercase">Current</span>}
-                <div className="line-clamp-1 text-sm font-bold leading-tight">{seasonLabel(seasons[0].title, s.title, i)}</div>
+                {current && <span className="mb-0.5 inline-block rounded bg-accent px-1 text-[11px] font-medium leading-4">Current</span>}
+                <div className="line-clamp-1 text-sm font-medium leading-tight">{seasonLabel(seasons[0].title, s.title, i)}</div>
                 <div className="truncate text-[11px] text-neutral-300">
                   {[s.year, s.episodes ? `${s.episodes} ep` : null].filter(Boolean).join(' · ') || 'Upcoming'}
                 </div>

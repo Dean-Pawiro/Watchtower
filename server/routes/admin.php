@@ -150,3 +150,46 @@ $router->post('/users/{id}', function (array $params, array $user) {
     }
     no_content();
 });
+
+// GET /api/admin/users/{id}/watched — admin: a small overview of what someone has watched
+// (Dean, 12 Dec 2026): how many movies, series and anime, and per title the last episode
+// they watched, newest first. Same admin-only exception as "Watching now" in GET /api/users.
+$router->get('/admin/users/{id}/watched', function (array $params, array $user) {
+    require_admin($user);
+    $id = (int) $params['id'];
+    if (!q_one('SELECT id FROM users WHERE id = ?', [$id])) throw new HttpError(404, 'No such user');
+
+    $counts = ['movie' => 0, 'tv' => 0, 'anime' => 0, 'episodes' => 0];
+    foreach (q_all('SELECT m.type, COUNT(DISTINCT p.media_id) AS titles, SUM(p.watched = 1 AND m.type <> \'movie\') AS episodes
+                      FROM progress p JOIN media m ON m.id = p.media_id
+                     WHERE p.user_id = ? AND (p.watched = 1 OR p.position_sec > 0)
+                     GROUP BY m.type', [$id]) as $c) {
+        $counts[$c['type']] = (int) $c['titles'];
+        $counts['episodes'] += (int) $c['episodes'];
+    }
+
+    // the newest progress row per title is the one we show
+    $titles = [];
+    foreach (q_all('SELECT p.media_id, p.season, p.episode, p.position_sec, p.duration_sec, p.watched, p.updated_at,
+                           m.type, m.tmdb_id, m.anilist_id, m.title, m.poster_path
+                      FROM progress p JOIN media m ON m.id = p.media_id
+                     WHERE p.user_id = ? AND (p.watched = 1 OR p.position_sec > 0)
+                     ORDER BY p.updated_at DESC LIMIT 1000', [$id]) as $p) {
+        $mid = (int) $p['media_id'];
+        if (isset($titles[$mid])) continue;
+        $titles[$mid] = [
+            'type' => $p['type'],
+            'id' => (int) ($p['type'] === 'anime' ? $p['anilist_id'] : $p['tmdb_id']),
+            'title' => $p['title'],
+            'poster' => media_image($p['poster_path'], 'w92'),
+            'season' => (int) $p['season'],
+            'episode' => (int) $p['episode'],
+            'position' => (int) $p['position_sec'],
+            'duration' => $p['duration_sec'] === null ? null : (int) $p['duration_sec'],
+            'watched' => (bool) $p['watched'],
+            'at' => $p['updated_at'],
+        ];
+        if (count($titles) >= 40) break;
+    }
+    json_response(['counts' => $counts, 'titles' => array_values($titles)]);
+});

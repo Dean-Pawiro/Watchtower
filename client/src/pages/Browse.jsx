@@ -197,11 +197,11 @@ export default function Browse({ source, embedded = false }) {
   const count = list.total_results.toLocaleString();
 
   return (
-    <div className={embedded ? 'space-y-6' : 'mx-auto max-w-7xl space-y-6 px-4 pb-16 pt-6 sm:px-6'}>
+    <div className={embedded ? 'space-y-6' : 'page space-y-6 pb-16 pt-6'}>
       {page.title && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold">{page.title}</h1>
+            <h1 className="font-display text-4xl leading-none">{page.title}</h1>
             {page.note && <p className="mt-1 text-sm text-neutral-400">{page.note}</p>}
           </div>
           {page.nav && <AsianNav />}
