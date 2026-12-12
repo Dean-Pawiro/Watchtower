@@ -7,6 +7,26 @@ All notable changes to Watchtower. The format follows
 `fix:` bumps PATCH, `feat!:` or a `BREAKING CHANGE:` footer bumps MAJOR, and `chore:`,
 `docs:`, `refactor:`, `style:` and `test:` don't change the version.
 
+## [1.5.0] - 2026-12-12
+
+### Added
+- Settings → Users: a Watched button on each person (admins only) with a small
+  overview: how many movies, series and anime they watched, and per title the
+  last episode, whether they finished it or where they stopped, and when.
+- On phones, search is a magnifier icon in the header that opens a full-width
+  search bar; on computers the `/` key still jumps to the search box.
+
+### Changed
+- New fonts, bundled with the app: Oswald for titles and Inter for text.
+- Pages line up with the logo's edge on wide screens; Home rows, the title page,
+  the episode list, the Calendar and Settings got a cleaner layout.
+- My list, History, Sync and Settings share one centred width.
+- Calmer details: sentence-case labels, lighter headings, the same rounded
+  corners everywhere, and only the top genre in red on Stats.
+
+### Fixed
+- On phones, the Home banner's arrows and dots no longer cover its buttons.
+
 ## [1.4.0] - 2026-12-11
 
 ### Added
