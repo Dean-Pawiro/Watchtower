@@ -18,6 +18,18 @@ const epLabel = (type, s, e) => (type === 'tv' ? `S${s} · E${e}` : type === 'an
 // Auto-next starts its 10 s countdown this long before the end (Dean, 10 Dec 2026).
 const NEXT_LEAD_SEC = 10;
 
+/** An on/off switch in the controls row. */
+function Toggle({ icon: Icon, label, on, onToggle, title }) {
+  return (
+    <button onClick={onToggle} role="switch" aria-checked={on} title={title} className="inline-flex items-center gap-1.5 text-neutral-400 hover:text-white">
+      <Icon size={14} /> {label}
+      <span className={`relative h-4 w-7 rounded-full transition-colors duration-150 ${on ? 'bg-accent' : 'bg-white/20'}`}>
+        <span className={`absolute top-0.5 h-3 w-3 left-0.5 rounded-full bg-white transition-transform duration-150 ease-out ${on ? 'translate-x-3' : ''}`} />
+      </span>
+    </button>
+  );
+}
+
 export default function Watch() {
   const { type, id, season, episode } = useParams();
   const navigate = useNavigate();
@@ -38,9 +50,15 @@ export default function Watch() {
   const [nearEnd, setNearEnd] = useState(false); // within NEXT_LEAD_SEC of the end: auto-next counts down
   const [nextDismissed, setNextDismissed] = useState(false);
   const [autoNext, setAutoNext] = useState(() => localStorage.getItem('wt.autoplay') !== 'off');
+  // Anime: skip the intro / recap without pressing the button (off until switched on)
+  const [autoSkip, setAutoSkip] = useState(() => ({
+    intro: localStorage.getItem('wt.autoskip.intro') === 'on',
+    recap: localStorage.getItem('wt.autoskip.recap') === 'on',
+  }));
   const [watchedNow, setWatchedNow] = useState(false);
   const [position, setPosition] = useState(0); // seconds, from the player's timeupdate
   const [jumpTo, setJumpTo] = useState(null); // a skip reloads the player at this second
+  const [jumps, setJumps] = useState(0); // skips so far: skipping to the same second again still reloads
   const [skip, setSkip] = useState([]);
   const [editSkip, setEditSkip] = useState(false);
   const [filled, setFilled] = useState(false);
@@ -262,8 +280,25 @@ export default function Watch() {
   const doSkip = useCallback((s) => {
     setPosition(s.end);
     setJumpTo(s.end);
+    setJumps((n) => n + 1);
     clock.current.seek(s.end);
   }, []);
+
+  // Auto-skip (anime). Only while the position really moves forward, and only for a part
+  // that ends after the spot this player was started at: so it never throws away a resume
+  // position, and rewinding into a skipped intro plays it (the button is still there).
+  const lastPosition = useRef(0);
+  useEffect(() => {
+    const step = position - lastPosition.current;
+    lastPosition.current = position;
+    const playing = step > 0 && step < 15; // some players report every 10 s
+    const wanted = (s) => autoSkip[s.kind] && s.end > (jumpTo ?? startAt);
+    if (state.loading || media?.type !== 'anime' || !playing || !activeSkip || !wanted(activeSkip)) return;
+    // A recap running straight into the intro (or the reverse) is one jump, not two reloads
+    let { end } = activeSkip;
+    for (let s; (s = skipAll.find((x) => wanted(x) && x.start <= end + 2 && x.end > end)); ) end = s.end;
+    doSkip({ ...activeSkip, end });
+  }, [position]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Embedded players can't be sandboxed, and their ads may try to redirect the
   // whole tab. Ask before the page unloads while a player frame is showing.
@@ -360,6 +395,14 @@ export default function Watch() {
     setAutoNext(v);
     localStorage.setItem('wt.autoplay', v ? 'on' : 'off');
   };
+  const toggleAutoSkip = (kind) => {
+    const v = !autoSkip[kind];
+    setAutoSkip((a) => ({ ...a, [kind]: v }));
+    localStorage.setItem(`wt.autoskip.${kind}`, v ? 'on' : 'off');
+  };
+  // Offered on anime episodes with an intro or recap time, in a player that can skip
+  const canAutoSkip =
+    media.type === 'anime' && source?.kind === 'iframe' && player?.resumes !== false && skipAll.some((s) => s.kind === 'intro' || s.kind === 'recap');
   const startOver = () => {
     setJumpTo(null);
     setPosition(0);
@@ -404,7 +447,7 @@ export default function Watch() {
             <div className="absolute inset-0 grid place-items-center text-neutral-500">Loading…</div>
           ) : (
           <iframe
-            key={`${source.src}#${restarts}`}
+            key={`${source.src}#${restarts}#${jumps}`}
             src={source.src}
             title={`${title} player`}
             className="absolute inset-0 h-full w-full"
@@ -498,6 +541,20 @@ export default function Watch() {
               {v === 'sub' ? 'Sub' : 'Dub'}
             </button>
           ))}
+          {canAutoSkip && (
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:ml-3">
+              {['intro', 'recap'].map((kind) => (
+                <Toggle
+                  key={kind}
+                  icon={SkipForward}
+                  label={`Auto-skip ${kind}`}
+                  on={autoSkip[kind]}
+                  onToggle={() => toggleAutoSkip(kind)}
+                  title={`Skip the ${kind} by itself, on every anime episode with a known ${kind} time`}
+                />
+              ))}
+            </span>
+          )}
           {dub && <span className="text-xs text-neutral-500">Not every show has a dub; Auto moves on if a source has none.</span>}
         </div>
       )}
@@ -565,18 +622,7 @@ export default function Watch() {
       )}
       <span className="ml-auto" />
       {series && (
-        <button
-          onClick={toggleAutoNext}
-          role="switch"
-          aria-checked={autoNext}
-          title="Play the next episode 10 s after this one ends"
-          className="inline-flex items-center gap-1.5 text-neutral-400 hover:text-white"
-        >
-          <ListVideo size={14} /> Auto-play next
-          <span className={`relative h-4 w-7 rounded-full transition-colors duration-150 ${autoNext ? 'bg-accent' : 'bg-white/20'}`}>
-            <span className={`absolute top-0.5 h-3 w-3 left-0.5 rounded-full bg-white transition-transform duration-150 ease-out ${autoNext ? 'translate-x-3' : ''}`} />
-          </span>
-        </button>
+        <Toggle icon={ListVideo} label="Auto-play next" on={autoNext} onToggle={toggleAutoNext} title="Play the next episode 10 s after this one ends" />
       )}
       {source?.kind === 'iframe' && series && (
         <button onClick={() => setEditSkip((v) => !v)} className="inline-flex items-center gap-1.5 text-neutral-400 hover:text-white">
