@@ -7,6 +7,15 @@ All notable changes to Watchtower. The format follows
 `fix:` bumps PATCH, `feat!:` or a `BREAKING CHANGE:` footer bumps MAJOR, and `chore:`,
 `docs:`, `refactor:`, `style:` and `test:` don't change the version.
 
+## [1.6.0] - 2026-12-17
+
+### Added
+- Anime: Auto-skip intro and Auto-skip recap switches next to Sub/Dub, shown on
+  episodes with known skip times. Off by default and remembered per browser.
+
+### Fixed
+- Pressing Skip a second time after rewinding into the same intro works again.
+
 ## [1.5.0] - 2026-12-12
 
 ### Added
