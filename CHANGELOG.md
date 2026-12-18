@@ -7,6 +7,16 @@ All notable changes to Watchtower. The format follows
 `fix:` bumps PATCH, `feat!:` or a `BREAKING CHANGE:` footer bumps MAJOR, and `chore:`,
 `docs:`, `refactor:`, `style:` and `test:` don't change the version.
 
+## [1.7.0] - 2026-12-18
+
+### Added
+- MyAnimeList sync for anime, next to AniList: connect it on the Sync page, and
+  episode progress, status and score are sent to your MAL list. Your MAL list is
+  imported on connect and pulled daily (highest progress wins).
+- With both AniList and MyAnimeList linked, changes imported from one are passed
+  on to the other, and each gets a "Send whole anime list" button on the Sync
+  page to fill in what it is missing.
+
 ## [1.6.0] - 2026-12-17
 
 ### Added
