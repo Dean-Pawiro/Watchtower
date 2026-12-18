@@ -15,6 +15,10 @@ function db(): PDO
     ]);
     // Offset form (e.g. -03:00) works without MySQL's time zone tables.
     $pdo->prepare('SET time_zone = ?')->execute([date('P')]);
+    // Strict mode on every host: a value a column can't hold (an ENUM the migration hasn't
+    // added yet, too-long text) fails loudly instead of being stored as '' or cut off.
+    // WAMP runs MySQL non-strict by default, and so do some shared hosts.
+    $pdo->exec("SET SESSION sql_mode = CONCAT_WS(',', NULLIF(@@SESSION.sql_mode, ''), 'STRICT_ALL_TABLES')");
     return $pdo;
 }
 
