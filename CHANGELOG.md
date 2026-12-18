@@ -7,7 +7,7 @@ All notable changes to Watchtower. The format follows
 `fix:` bumps PATCH, `feat!:` or a `BREAKING CHANGE:` footer bumps MAJOR, and `chore:`,
 `docs:`, `refactor:`, `style:` and `test:` don't change the version.
 
-## [Unreleased]
+## [1.8.0] - 2026-12-18
 
 ### Added
 - Skip intro and recap for TV series, from TheIntroDB's community times, next to
@@ -25,6 +25,11 @@ All notable changes to Watchtower. The format follows
 ### Removed
 - Setting skip times by hand. Skip times now only come from AniSkip and TheIntroDB.
   Times saved earlier are no longer used, exported or imported.
+
+### Fixed
+- Going to the next episode right away could briefly show it as watched.
+- The database always runs in strict mode, so a value that doesn't fit gives an
+  error instead of being saved wrong without notice.
 
 ## [1.7.0] - 2026-12-18
 
