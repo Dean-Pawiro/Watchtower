@@ -118,6 +118,7 @@ export const api = {
   syncConnect: (provider) => request('POST', `/sync/${provider}/connect`),
   syncCallback: (provider, code, state) => request('POST', `/sync/${provider}/callback`, { code, state }),
   syncDisconnect: (provider) => request('DELETE', `/sync/${provider}`),
+  syncSendAll: (provider) => request('POST', `/sync/${provider}/send-all`),
   syncRun: () => request('POST', '/sync/run'),
   syncPull: () => request('POST', '/sync/pull'),
   syncRetry: (id) => request('POST', `/sync/queue/${id}/retry`),

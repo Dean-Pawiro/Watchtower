@@ -29,6 +29,16 @@ $router->delete('/sync/{provider}', function (array $params, array $user) {
     no_content();
 });
 
+// POST /api/sync/{provider}/send-all — queue your whole anime list for AniList or MyAnimeList (both must be linked)
+$router->post('/sync/{provider}/send-all', function (array $params, array $user) {
+    $provider = parse_provider($params['provider']);
+    if ($provider === 'trakt') throw new HttpError(400, 'Only for AniList and MyAnimeList');
+    if (!provider_linked($user['id'], 'anilist') || !provider_linked($user['id'], 'mal')) {
+        throw new HttpError(400, 'Link both AniList and MyAnimeList first');
+    }
+    json_response(['queued' => queue_all_anime($user['id'], $provider)]);
+});
+
 // POST /api/sync/run — send your queue now; imports and daily pulls are left to the worker
 $router->post('/sync/run', function (array $params, array $user) {
     set_time_limit(120);

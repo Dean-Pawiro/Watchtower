@@ -1,7 +1,7 @@
 # Project Watchtower
 
 Personal, self-hosted watch library for movies, TV and anime. Tracks what Dean is watching,
-where playback stopped and what is finished, and syncs to AniList and Trakt.
+where playback stopped and what is finished, and syncs to AniList, MyAnimeList and Trakt.
 
 **The full plan lives in `docs/BUILD_PLAN.md`. Read it before starting any task.**
 Work through it phase by phase and tick off the checklist items there as they are done.
@@ -13,7 +13,7 @@ Work through it phase by phase and tick off the checklist items there as they ar
 - Database: MySQL/MariaDB (WAMP locally), via PDO with native prepared statements
 - Auth: PHP sessions stored in the `sessions` table, argon2id hashes via `password_hash`
 - Metadata: TMDB API (Read Access Token, Bearer header) and AniList GraphQL; Trakt's public API stands in for TMDB while TMDB is unreachable (`src/tmdb_fallback.php`)
-- Sync: AniList GraphQL, Trakt API (via `sync_queue`, worked by a PHP cron script)
+- Sync: AniList GraphQL, MyAnimeList API v2, Trakt API (via `sync_queue`, worked by a PHP cron script)
 
 ## Commands
 - `npm run dev` — starts Vite and the PHP built-in server (`php -S` on :4000) together

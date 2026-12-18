@@ -66,7 +66,7 @@ function mark_watched(int $userId, array $details, int $mediaId, int $season, in
     return true;
 }
 
-/** Adds a push for the phase 4 sync worker: AniList for anime, Trakt for movies/TV. */
+/** Adds a push for the phase 4 sync worker: AniList (and MAL, when linked) for anime, Trakt for movies/TV. */
 function queue_sync(int $userId, array $d, int $season, int $episode): void
 {
     $payload = [
@@ -80,6 +80,7 @@ function queue_sync(int $userId, array $d, int $season, int $episode): void
     ];
     q('INSERT INTO sync_queue (user_id, target, payload) VALUES (?, ?, ?)',
       [$userId, $d['type'] === 'anime' ? 'anilist' : 'trakt', json_encode($payload)]);
+    if ($d['type'] === 'anime') queue_mal_entry($userId, (int) $d['anilist_id']);
 }
 
 /** Regular (non-special) TV seasons with episodes, in order. */

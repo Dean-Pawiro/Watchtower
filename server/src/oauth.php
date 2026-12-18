@@ -1,13 +1,16 @@
 <?php
 declare(strict_types=1);
 
-// Linked accounts: OAuth code flow for AniList and Trakt, tokens in oauth_tokens.
+// Linked accounts: OAuth code flow for AniList, Trakt and MyAnimeList, tokens in oauth_tokens.
 // Client ids and secrets stay in .env; the browser only ever sees the authorize URL.
 
-const SYNC_PROVIDERS = ['anilist', 'trakt'];
+const SYNC_PROVIDERS = ['anilist', 'trakt', 'mal'];
 const TRAKT_API = 'https://api.trakt.tv';
 const TRAKT_AUTH = 'https://auth.trakt.tv'; // OAuth routes (authorize, token, revoke)
 const TRAKT_REFRESH_AHEAD_SEC = 24 * 3600; // tokens last 7 days; refresh in the last day
+const MAL_API = 'https://api.myanimelist.net/v2';
+const MAL_AUTH = 'https://myanimelist.net/v1/oauth2'; // authorize, token
+const MAL_REFRESH_AHEAD_SEC = 7 * 24 * 3600; // tokens last 31 days; refresh in the last week
 const SYNC_USER_AGENT = 'Watchtower/1.0';
 
 /** Raised by provider calls; $permanent = retrying will not help (unknown title, bad request). */
@@ -21,12 +24,12 @@ class SyncError extends RuntimeException
 
 function provider_label(string $p): string
 {
-    return $p === 'anilist' ? 'AniList' : 'Trakt';
+    return ['anilist' => 'AniList', 'trakt' => 'Trakt', 'mal' => 'MyAnimeList'][$p] ?? $p;
 }
 
 /**
- * Client credentials from .env. Trakt apps sign in with PKCE and have no secret
- * (an older Trakt app with a secret still works); AniList needs both.
+ * Client credentials from .env. Trakt and MyAnimeList apps sign in with PKCE and need
+ * no secret (a secret is sent when set: older Trakt apps, MAL "web" apps); AniList needs both.
  */
 function oauth_client(string $provider): ?array
 {
@@ -69,27 +72,37 @@ function oauth_authorize_url(string $provider): string
         'response_type' => 'code',
         'state' => $state,
     ];
-    if ($provider === 'trakt') {
-        // PKCE: the verifier stays in the session; only its S256 hash goes to Trakt.
+    if ($provider === 'trakt' || $provider === 'mal') {
+        // PKCE: the verifier stays in the session. Trakt gets its S256 hash; MyAnimeList
+        // only supports the "plain" method, so it gets the verifier itself.
         $verifier = base64url(random_bytes(48)); // 64 chars from A-Z a-z 0-9 - _
-        $_SESSION['oauth_verifier']['trakt'] = $verifier;
-        $params['code_challenge'] = base64url(hash('sha256', $verifier, true));
-        $params['code_challenge_method'] = 'S256';
+        $_SESSION['oauth_verifier'][$provider] = $verifier;
+        $params['code_challenge'] = $provider === 'mal' ? $verifier : base64url(hash('sha256', $verifier, true));
+        $params['code_challenge_method'] = $provider === 'mal' ? 'plain' : 'S256';
     }
-    $base = $provider === 'anilist' ? 'https://anilist.co/api/v2/oauth/authorize' : TRAKT_AUTH . '/oauth/authorize';
+    $base = [
+        'anilist' => 'https://anilist.co/api/v2/oauth/authorize',
+        'trakt' => TRAKT_AUTH . '/oauth/authorize',
+        'mal' => MAL_AUTH . '/authorize',
+    ][$provider];
     return $base . '?' . http_build_query($params);
 }
 
-/** POST JSON to a token endpoint; returns the decoded token response. */
+/** POST to a token endpoint (JSON; form-encoded for MyAnimeList); returns the decoded token response. */
 function oauth_token_request(string $provider, array $body): array
 {
-    $url = $provider === 'anilist' ? 'https://anilist.co/api/v2/oauth/token' : TRAKT_AUTH . '/oauth/token';
+    $url = [
+        'anilist' => 'https://anilist.co/api/v2/oauth/token',
+        'trakt' => TRAKT_AUTH . '/oauth/token',
+        'mal' => MAL_AUTH . '/token',
+    ][$provider];
     $body = array_filter($body, fn ($v) => $v !== null); // no client_secret for PKCE apps
+    $form = $provider === 'mal';
     [$status, $res] = http_request($provider, 'POST', $url, [
-        'Content-Type: application/json',
+        'Content-Type: ' . ($form ? 'application/x-www-form-urlencoded' : 'application/json'),
         'Accept: application/json',
         'User-Agent: ' . SYNC_USER_AGENT,
-    ], json_encode($body));
+    ], $form ? http_build_query($body) : json_encode($body));
     $data = json_decode($res, true);
     if ($status !== 200 || empty($data['access_token'])) {
         error_log("[$provider] token request failed ($status): " . substr((string) $res, 0, 300));
@@ -130,12 +143,16 @@ function oauth_complete(int $userId, string $provider, string $code, string $sta
             'client_secret' => $client['secret'],
             'redirect_uri' => oauth_redirect_uri($provider),
             'code' => $code,
-            'code_verifier' => $provider === 'trakt' ? $verifier : null,
+            'code_verifier' => $provider === 'anilist' ? null : $verifier,
         ]);
         if ($provider === 'anilist') {
             $viewer = anilist_auth($tok['access_token'], 'query { Viewer { id name } }')['Viewer'];
             $username = $viewer['name'];
             $externalId = (string) $viewer['id'];
+        } elseif ($provider === 'mal') {
+            $me = mal_call($tok['access_token'], 'GET', '/users/@me');
+            $username = $me['name'] ?? null;
+            $externalId = isset($me['id']) ? (string) $me['id'] : null;
         } else {
             $settings = trakt_call($tok['access_token'], 'GET', '/users/settings');
             $username = $settings['user']['username'] ?? null;
@@ -163,11 +180,11 @@ function oauth_disconnect(int $userId, string $provider): void
             error_log('[trakt] revoke failed: ' . $e->getMessage()); // token is deleted locally either way
         }
     }
-    // AniList has no revoke endpoint; remove the app under AniList Settings > Apps if wanted.
+    // AniList and MyAnimeList have no revoke endpoint; remove the app in their settings if wanted.
     q('DELETE FROM oauth_tokens WHERE user_id = ? AND provider = ?', [$userId, $provider]);
 }
 
-/** The stored token row for a user, with Trakt refreshed ahead of expiry. Null when not connected. */
+/** The stored token row for a user, with Trakt and MAL refreshed ahead of expiry. Null when not connected. */
 function provider_token(int $userId, string $provider, bool $forceRefresh = false): ?array
 {
     $row = q_one('SELECT * FROM oauth_tokens WHERE user_id = ? AND provider = ?', [$userId, $provider]);
@@ -180,18 +197,20 @@ function provider_token(int $userId, string $provider, bool $forceRefresh = fals
         return $row;
     }
 
-    if ($forceRefresh || ($expiresAt && $expiresAt - time() < TRAKT_REFRESH_AHEAD_SEC)) {
-        $client = oauth_client('trakt') ?? throw new SyncError('Trakt is not set up in .env', auth: true);
-        if (!$row['refresh_token']) throw new SyncError('Trakt login expired: reconnect Trakt', auth: true);
-        $tok = oauth_token_request('trakt', [
+    $ahead = $provider === 'mal' ? MAL_REFRESH_AHEAD_SEC : TRAKT_REFRESH_AHEAD_SEC;
+    if ($forceRefresh || ($expiresAt && $expiresAt - time() < $ahead)) {
+        $label = provider_label($provider);
+        $client = oauth_client($provider) ?? throw new SyncError("$label is not set up in .env", auth: true);
+        if (!$row['refresh_token']) throw new SyncError("$label login expired: reconnect $label", auth: true);
+        $tok = oauth_token_request($provider, array_filter([
             'grant_type' => 'refresh_token',
             'refresh_token' => $row['refresh_token'],
             'client_id' => $client['id'],
             'client_secret' => $client['secret'],
-            'redirect_uri' => oauth_redirect_uri('trakt'),
-        ]);
-        store_tokens($userId, 'trakt', $tok); // refresh tokens are single-use: always replace both
-        $row = q_one('SELECT * FROM oauth_tokens WHERE user_id = ? AND provider = ?', [$userId, 'trakt']);
+            'redirect_uri' => $provider === 'trakt' ? oauth_redirect_uri('trakt') : null,
+        ], fn ($v) => $v !== null));
+        store_tokens($userId, $provider, $tok); // refresh tokens may be single-use: always replace both
+        $row = q_one('SELECT * FROM oauth_tokens WHERE user_id = ? AND provider = ?', [$userId, $provider]);
     }
     return $row;
 }
@@ -249,5 +268,42 @@ function trakt_user_call(int $userId, string $method, string $path, ?array $body
         if (!$e->auth) throw $e;
         $tok = provider_token($userId, 'trakt', forceRefresh: true);
         return trakt_call($tok['access_token'], $method, $path, $body);
+    }
+}
+
+/**
+ * A MyAnimeList API v2 call. $path is relative to MAL_API, or a full api.myanimelist.net URL
+ * (the paging.next links). PATCH/POST bodies are form-encoded, as MAL expects.
+ */
+function mal_call(string $token, string $method, string $path, ?array $form = null): array
+{
+    $url = str_starts_with($path, MAL_API . '/') ? $path : MAL_API . $path;
+    [$status, $res] = http_request('mal', $method, $url, array_filter([
+        $form === null ? null : 'Content-Type: application/x-www-form-urlencoded',
+        'Accept: application/json',
+        'User-Agent: ' . SYNC_USER_AGENT,
+        'Authorization: Bearer ' . $token,
+    ]), $form === null ? null : http_build_query($form));
+
+    if ($status >= 200 && $status < 300) return json_decode($res, true) ?? [];
+    if ($status === 401) throw new SyncError('MyAnimeList rejected the login', auth: true);
+    if ($status === 404) throw new SyncError('MyAnimeList does not know this title', permanent: true);
+    if ($status === 429 || $status >= 500 || $status === 403) {
+        // MAL answers 403 when it throttles a client; treat it as temporary
+        throw new SyncError("MyAnimeList is busy or down (HTTP $status), will retry");
+    }
+    throw new SyncError("MyAnimeList refused the request (HTTP $status)", permanent: true);
+}
+
+/** MAL call for a user: refreshes the token once and retries when MAL says it is no longer valid. */
+function mal_user_call(int $userId, string $method, string $path, ?array $form = null): array
+{
+    $tok = provider_token($userId, 'mal') ?? throw new SyncError('MyAnimeList is not connected', auth: true);
+    try {
+        return mal_call($tok['access_token'], $method, $path, $form);
+    } catch (SyncError $e) {
+        if (!$e->auth) throw $e;
+        $tok = provider_token($userId, 'mal', forceRefresh: true);
+        return mal_call($tok['access_token'], $method, $path, $form);
     }
 }

@@ -3,10 +3,10 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { LoaderCircle } from 'lucide-react';
 import { api } from '../lib/api.js';
 
-const NAMES = { anilist: 'AniList', trakt: 'Trakt' };
+const NAMES = { anilist: 'AniList', trakt: 'Trakt', mal: 'MyAnimeList' };
 
 /**
- * AniList/Trakt send the browser back here with ?code=&state= after the consent page.
+ * AniList/Trakt/MyAnimeList send the browser back here with ?code=&state= after the consent page.
  * We hand both to our server, which checks state and swaps the code for tokens.
  */
 export default function OAuthCallback() {

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { AlertTriangle, ArrowLeft, Check, CloudDownload, Link2, LoaderCircle, RefreshCw, RotateCcw, Trash2, Unlink } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, CloudDownload, CloudUpload, Link2, LoaderCircle, RefreshCw, RotateCcw, Trash2, Unlink } from 'lucide-react';
 import { api } from '../lib/api.js';
 
 const ABOUT = {
   anilist: 'Anime: episode progress, status and rating.',
   trakt: 'Movies and TV: watched history and watchlist.',
+  mal: 'Anime: episode progress, status and rating (alongside or instead of AniList).',
 };
+
+const NAMES = { anilist: 'AniList', trakt: 'Trakt', mal: 'MyAnimeList' };
 
 const ACTIONS = {
   watched: 'Watched',
@@ -23,7 +26,7 @@ function itemLabel(p) {
   return `${p.title}${ep}`;
 }
 
-function Account({ a, onChange, busy, setBusy }) {
+function Account({ a, onChange, onNote, busy, setBusy, showSendAll }) {
   const connect = async () => {
     setBusy(a.provider);
     try {
@@ -39,6 +42,20 @@ function Account({ a, onChange, busy, setBusy }) {
     setBusy(a.provider);
     try {
       await api.syncDisconnect(a.provider);
+      onChange();
+    } catch (e) {
+      onChange(e.message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const sendAll = async () => {
+    if (!window.confirm(`Send your whole anime list to ${a.name}? Titles there are only added or moved forward, never lowered or removed.`)) return;
+    setBusy(a.provider);
+    try {
+      const { queued } = await api.syncSendAll(a.provider);
+      onNote(`${queued} anime queued for ${a.name}. About 25 go out per minute.`);
       onChange();
     } catch (e) {
       onChange(e.message);
@@ -111,6 +128,20 @@ function Account({ a, onChange, busy, setBusy }) {
           </div>
         </dl>
       )}
+      {showSendAll && (a.provider === 'anilist' || a.provider === 'mal') && (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button
+            onClick={sendAll}
+            disabled={busy === a.provider}
+            className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm text-neutral-300 ring-1 ring-white/20 hover:ring-white/50 disabled:opacity-50"
+          >
+            <CloudUpload size={14} /> Send whole anime list
+          </button>
+          <span className="text-xs text-neutral-500">
+            Adds what {a.name} is missing from {a.provider === 'mal' ? 'AniList' : 'MyAnimeList'}, and titles you tracked before linking.
+          </span>
+        </div>
+      )}
       {!a.connected && a.configured && waiting > 0 && (
         <p className="mt-4 text-sm text-neutral-400">
           {waiting} item{waiting === 1 ? '' : 's'} will be sent once you connect.
@@ -149,7 +180,7 @@ export default function Sync() {
   useEffect(() => {
     const p = params.get('connected');
     if (p) {
-      setNote(`${p === 'anilist' ? 'AniList' : 'Trakt'} connected. The first import runs within a minute.`);
+      setNote(`${NAMES[p] ?? p} connected. The first import runs within a minute.`);
       setParams({}, { replace: true });
     }
   }, [params, setParams]);
@@ -185,6 +216,8 @@ export default function Sync() {
 
   const data = state.data;
   const anyConnected = data?.accounts.some((a) => a.connected);
+  // the send-all buttons copy one anime service's list to the other, so they need both
+  const bothAnime = ['anilist', 'mal'].every((p) => data?.accounts?.find((a) => a.provider === p)?.connected);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
@@ -227,7 +260,7 @@ export default function Sync() {
         <>
           <div className="space-y-4">
             {data.accounts.map((a) => (
-              <Account key={a.provider} a={a} busy={busy} setBusy={setBusy} onChange={load} />
+              <Account key={a.provider} a={a} busy={busy} setBusy={setBusy} onChange={load} onNote={setNote} showSendAll={bothAnime} />
             ))}
           </div>
 
@@ -242,7 +275,7 @@ export default function Sync() {
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-neutral-200">{itemLabel(p)}</div>
                       <div className="text-xs text-neutral-500">
-                        {p.target === 'anilist' ? 'AniList' : 'Trakt'} · {ACTIONS[p.action] ?? p.action} ·{' '}
+                        {NAMES[p.target] ?? p.target} · {ACTIONS[p.action] ?? p.action} ·{' '}
                         {p.stuck ? 'gave up' : `try ${p.attempts + 1} at ${when(p.next_try)}`}
                       </div>
                       {p.error && <div className="text-xs text-red-300">{p.error}</div>}

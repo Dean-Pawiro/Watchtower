@@ -52,7 +52,7 @@ function WatchedThreshold() {
   };
 
   return (
-    <Section title="Playback" description="When an episode or movie counts as watched (and is sent to AniList or Trakt).">
+    <Section title="Playback" description="When an episode or movie counts as watched (and is sent to AniList, MyAnimeList or Trakt).">
       {value === null ? (
         <p className="text-sm text-neutral-500">Loading…</p>
       ) : (
@@ -157,7 +157,7 @@ function YourData() {
   };
 
   return (
-    <Section title="Your data" description="Download everything you've tracked as a JSON file, or merge one back in (highest progress wins; nothing is deleted or sent to AniList/Trakt).">
+    <Section title="Your data" description="Download everything you've tracked as a JSON file, or merge one back in (highest progress wins; nothing is deleted or sent to AniList, MyAnimeList or Trakt).">
       <div className="flex flex-wrap gap-3">
         <button onClick={download} disabled={!!busy} className={button}>
           <Download size={16} /> {busy === 'export' ? 'Preparing…' : 'Export'}
@@ -184,7 +184,7 @@ export default function Settings() {
       <ProfileSection />
       <UnlockSection />
 
-      <Section title="Linked accounts" description="Connect AniList and Trakt, and see what is waiting to sync.">
+      <Section title="Linked accounts" description="Connect AniList, MyAnimeList and Trakt, and see what is waiting to sync.">
         <Link
           to="/sync"
           className="inline-flex items-center gap-1.5 rounded-md px-4 py-2 text-sm text-neutral-200 ring-1 ring-white/15 transition-[box-shadow] duration-150 hover:ring-white/40"

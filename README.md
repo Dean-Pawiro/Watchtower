@@ -51,8 +51,9 @@ with nothing on the main domain.
 7. Create the database in hPanel, then either run `php bin/migrate.php` and
    `php bin/create-user.php --username dean --name "Dean" --admin` over SSH from `public_html/watchtower/api/`,
    or import `db/migrations/*.sql` in order through phpMyAdmin (user creation then needs SSH).
-8. Sync (AniList/Trakt): register `https://watchtower.example.com/auth/anilist/callback` and
-   `https://watchtower.example.com/auth/trakt/callback` with them, and add a cron job in hPanel
+8. Sync (AniList/Trakt/MyAnimeList): register `https://watchtower.example.com/auth/anilist/callback`,
+   `https://watchtower.example.com/auth/trakt/callback` and `https://watchtower.example.com/auth/mal/callback`
+   with them, run the migrations (MyAnimeList needs `012_mal.sql`), and add a cron job in hPanel
    that runs every minute:
    `php /home/USER/domains/example.com/public_html/watchtower/api/bin/sync.php`
    The same job writes a weekly database backup to a `backups/` folder next to `.env`

@@ -73,7 +73,7 @@ try {
     json_response(['error' => $e->getMessage()], $e->status);
 } catch (UpstreamError $e) {
     error_log("[{$e->source}] " . $e->getMessage());
-    json_response(['error' => 'Could not reach ' . (['tmdb' => 'TMDB', 'anilist' => 'AniList', 'trakt' => 'Trakt', 'anizip' => 'ani.zip', 'recaptcha' => 'the reCAPTCHA check'][$e->source] ?? $e->source)], 502);
+    json_response(['error' => 'Could not reach ' . (['tmdb' => 'TMDB', 'anilist' => 'AniList', 'trakt' => 'Trakt', 'mal' => 'MyAnimeList', 'anizip' => 'ani.zip', 'recaptcha' => 'the reCAPTCHA check'][$e->source] ?? $e->source)], 502);
 } catch (PDOException $e) {
     error_log('[db] ' . $e->getMessage());
     json_response(['error' => 'Database error'], 500);
