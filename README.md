@@ -21,6 +21,13 @@ Node is only used on your own PC, to run Vite and build the client. The server n
 `npm run dev` runs Vite on :5173 and PHP's built-in server on :4000 (with the newest WAMP PHP,
 or `PHP_BIN` from `.env`); Vite proxies `/api` to PHP.
 
+### Tests
+`npm test` checks the parts that can damage someone's watch history: progress, next episode,
+Up next, skip times and sync. Run it before every update. MySQL has to be running; it uses its own
+database (`watch_library_test`, rebuilt on every run) and fake services, so your own data and
+accounts are never touched. The database user needs rights on that database too. One part only:
+`npm run test:server -- trakt`. Tests live in `tests/` and are not uploaded.
+
 ## Deploying to shared hosting (e.g. Hostinger)
 Layout used here: the subdomain **watchtower.example.com** served from `public_html/watchtower/`,
 with nothing on the main domain.

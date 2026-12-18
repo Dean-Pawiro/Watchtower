@@ -7,7 +7,7 @@ declare(strict_types=1);
 // in order; this script then sees them as missing, so only use one method.
 
 if (PHP_SAPI !== 'cli') exit("CLI only\n");
-require __DIR__ . '/../src/bootstrap.php';
+require_once __DIR__ . '/../src/bootstrap.php';
 
 $pdo = db();
 $pdo->exec('CREATE TABLE IF NOT EXISTS schema_migrations (

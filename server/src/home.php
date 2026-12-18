@@ -91,6 +91,86 @@ function continue_watching(int $userId, ?string $type = null): array
     ], $rows);
 }
 
+const UP_NEXT_DAYS = 90; // shows you haven't touched for longer leave the row
+
+/**
+ * Up next: the next aired episode of each show/anime you're watching, when you finished
+ * the one before it (a half-watched episode is in Continue watching instead). Newest first.
+ * An episode opened for under RESUME_MIN_SEC counts as not started, so it stays here.
+ * Uses the same cached airing lookups as new_episodes().
+ */
+function up_next(int $userId, ?string $type = null): array
+{
+    $rows = q_all(
+        "SELECT p.season, p.episode, p.watched, p.updated_at, m.id AS media_id, m.type, m.tmdb_id, m.anilist_id,
+                m.title, m.poster_path, m.backdrop_path, m.year, m.total_episodes
+           FROM progress p
+           JOIN media m ON m.id = p.media_id
+           JOIN library l ON l.user_id = p.user_id AND l.media_id = p.media_id
+          WHERE p.user_id = ? AND l.status = 'watching' AND m.type IN ('tv', 'anime')
+            AND " . TYPE_FILTER_SQL . "
+            AND p.updated_at >= DATE_SUB(NOW(), INTERVAL ? DAY)
+            AND (p.watched = 1 OR (p.position_sec BETWEEN 1 AND ?
+                 AND EXISTS (SELECT 1 FROM progress w WHERE w.user_id = p.user_id AND w.media_id = p.media_id AND w.watched = 1)))
+            AND p.id = (SELECT p2.id FROM progress p2
+                         WHERE p2.user_id = p.user_id AND p2.media_id = p.media_id
+                         ORDER BY p2.updated_at DESC, p2.id DESC LIMIT 1)
+          ORDER BY p.updated_at DESC
+          LIMIT 30",
+        [$userId, ...type_filter_params($type), UP_NEXT_DAYS, RESUME_MIN_SEC - 1]
+    );
+
+    $items = [];
+    foreach ($rows as $r) {
+        try {
+            $next = ['season' => (int) $r['season'], 'episode' => (int) $r['episode']];
+            if ((int) $r['watched'] === 1) {
+                $next = next_unwatched($userId, (int) $r['media_id'], airing_details($r), $next['season'], $next['episode']);
+            }
+        } catch (Throwable $e) {
+            error_log('[home] up next for ' . $r['title'] . ': ' . $e->getMessage());
+            continue;
+        }
+        if (!$next) continue; // caught up
+        $items[] = [
+            'type' => $r['type'],
+            'id' => $r['type'] === 'anime' ? $r['anilist_id'] : $r['tmdb_id'],
+            'title' => $r['title'],
+            'year' => $r['year'],
+            'poster' => media_image($r['poster_path'], 'w342'),
+            'backdrop' => media_image($r['backdrop_path'], 'w780'),
+            'season' => $next['season'],
+            'episode' => $next['episode'],
+            'up_next' => true,
+            'is_new' => false,
+            'watched_at' => date('c', strtotime($r['updated_at'])),
+        ];
+    }
+    return $items;
+}
+
+/** The part of a title's details next_episode() needs, from the light 3 h airing lookups. */
+function airing_details(array $media): array
+{
+    if ($media['type'] === 'tv') return from_tmdb_details('tv', tmdb_tv_airing((int) $media['tmdb_id']));
+    $airing = anilist_airing_info((int) $media['anilist_id'])['Media']['nextAiringEpisode'] ?? null;
+    return ['type' => 'anime', 'aired_episodes' => $airing ? (int) $airing['episode'] - 1 : (int) ($media['total_episodes'] ?? 0)];
+}
+
+/** The first aired episode after (s, e) that isn't watched yet, or null when caught up. */
+function next_unwatched(int $userId, int $mediaId, array $details, int $season, int $episode): ?array
+{
+    $watched = [];
+    foreach (q_all('SELECT season, episode FROM progress WHERE user_id = ? AND media_id = ? AND watched = 1', [$userId, $mediaId]) as $w) {
+        $watched[$w['season'] . ':' . $w['episode']] = true;
+    }
+    $next = next_episode($details, $season, $episode);
+    while ($next && isset($watched[$next['season'] . ':' . $next['episode']])) {
+        $next = next_episode($details, $next['season'], $next['episode']);
+    }
+    return $next;
+}
+
 function library_cards(int $userId, string $status, ?string $type = null): array
 {
     $rows = q_all(
@@ -424,7 +504,26 @@ function build_home(int $userId, ?string $type = null): array
     // Personal rows (filtered to the tab's type)
     $add('continue', 'Continue watching', fn () => continue_watching($userId, $type), 'continue');
     if ($type !== 'movie') {
-        $add('new_episodes', 'New episodes for you', fn () => new_episodes($userId, $now, $type), 'episode');
+        $add('up_next', 'Up next', fn () => up_next($userId, $type), 'episode');
+        // An episode that is both new and your next one shows once: in Up next, marked New.
+        $add('new_episodes', 'New episodes for you', function () use ($userId, $now, $type, &$rows) {
+            $new = new_episodes($userId, $now, $type);
+            foreach ($rows as &$row) {
+                if ($row['id'] !== 'up_next') continue;
+                foreach ($row['items'] as &$i) {
+                    foreach ($new as $n => $e) {
+                        if ($e['is_new'] && [$e['type'], (int) $e['id'], (int) $e['season'], (int) $e['episode']]
+                            === [$i['type'], (int) $i['id'], $i['season'], $i['episode']]) {
+                            $i['is_new'] = true;
+                            unset($new[$n]);
+                        }
+                    }
+                }
+                unset($i);
+            }
+            unset($row);
+            return $new;
+        }, 'episode');
     }
     // "Watching" and "Your watchlist" share one spot on the page, as tabs (same group).
     // Watching leaves out what Continue watching already shows.

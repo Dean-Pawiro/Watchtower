@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, ArrowRight, AudioLines, Check, ListVideo, ChevronLeft, ChevronRight, Info, Captions, Keyboard, Maximize, RotateCcw, SkipForward, Timer, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, AudioLines, Check, ListVideo, ChevronLeft, ChevronRight, Info, Captions, Keyboard, Maximize, RotateCcw, SkipForward, X } from 'lucide-react';
 import { canFullscreen, exitFullscreen, fullscreenElement, onFullscreenChange, requestFullscreen } from '../lib/fullscreen.js';
 import { api } from '../lib/api.js';
 import { useTracking } from '../lib/useTracking.js';
+import { creditsStart } from '../lib/credits.js';
 import { playersFor, playerById, fallbackPlayer } from '../players/index.js';
 import NextUpCard from '../components/NextUpCard.jsx';
-import SkipEditor from '../components/SkipEditor.jsx';
 import { SubtitleOverlay, SubtitlePanel, useOwnSubtitles } from '../components/Subtitles.jsx';
 import { createPlaybackClock } from '../lib/subtitles.js';
 import { useHotkeys } from '../lib/useHotkeys.js';
@@ -15,8 +15,10 @@ import { MediaInfo, EpisodeInfo, Related, MoreLikeThis } from '../components/Wat
 
 const epLabel = (type, s, e) => (type === 'tv' ? `S${s} · E${e}` : type === 'anime' ? `Episode ${e}` : '');
 
-// Auto-next starts its 10 s countdown this long before the end (Dean, 10 Dec 2026).
+// Auto-next starts its 10 s countdown when the closing credits start (Dean, 18 Dec 2026), or
+// this long before the end when that isn't known (Dean, 10 Dec 2026).
 const NEXT_LEAD_SEC = 10;
+const NO_SKIPS = [];
 
 /** An on/off switch in the controls row. */
 function Toggle({ icon: Icon, label, on, onToggle, title }) {
@@ -47,10 +49,10 @@ export default function Watch() {
   const [stuckHint, setStuckHint] = useState(false);
   const [next, setNext] = useState(null); // { season, episode } once watched
   const [ended, setEnded] = useState(false); // the episode reached its end
-  const [nearEnd, setNearEnd] = useState(false); // within NEXT_LEAD_SEC of the end: auto-next counts down
+  const [nearEnd, setNearEnd] = useState(false); // in the credits, or within NEXT_LEAD_SEC of the end: auto-next counts down
   const [nextDismissed, setNextDismissed] = useState(false);
   const [autoNext, setAutoNext] = useState(() => localStorage.getItem('wt.autoplay') !== 'off');
-  // Anime: skip the intro / recap without pressing the button (off until switched on)
+  // Skip the intro / recap without pressing the button (off until switched on)
   const [autoSkip, setAutoSkip] = useState(() => ({
     intro: localStorage.getItem('wt.autoskip.intro') === 'on',
     recap: localStorage.getItem('wt.autoskip.recap') === 'on',
@@ -59,8 +61,6 @@ export default function Watch() {
   const [position, setPosition] = useState(0); // seconds, from the player's timeupdate
   const [jumpTo, setJumpTo] = useState(null); // a skip reloads the player at this second
   const [jumps, setJumps] = useState(0); // skips so far: skipping to the same second again still reloads
-  const [skip, setSkip] = useState([]);
-  const [editSkip, setEditSkip] = useState(false);
   const [filled, setFilled] = useState(false);
   const [editSubs, setEditSubs] = useState(false);
   const clock = useRef(null);
@@ -94,7 +94,6 @@ export default function Watch() {
       (data) => {
         loadedTitle.current = `${type}/${id}`;
         setState({ loading: false, error: '', data });
-        setSkip(data.skip || []);
       },
       (err) => err.name !== 'AbortError' && setState({ loading: false, error: err.message, data: null }),
     );
@@ -204,16 +203,30 @@ export default function Watch() {
     [],
   );
 
+  const route = `${type}/${id}/${season}/${episode}`;
+  const routeRef = useRef(route);
+  routeRef.current = route;
   const onWatched = useCallback((r) => {
+    if (routeRef.current !== route) return; // already on the next episode: this answer is about the last one
     setWatchedNow(true);
     if (r.progress || r.library) setUserState({ ...(r.progress && { progress: r.progress }), ...(r.library !== undefined && { library: r.library }) });
     if (r.next) setNext(r.next);
-  }, [setUserState]);
+  }, [setUserState, route]);
 
   const trackTarget = useMemo(() => (target && restarts ? { ...target, start_at: 0, restart: restarts } : target), [target, restarts]);
-  useTracking({ player, media, target: trackTarget, threshold: data?.threshold ?? 0.9, onWatched });
 
-  // Our own copy of the position (skip buttons, skip editor's "Now"); remembers a
+  // Community skip times: AniSkip for anime, TheIntroDB for TV
+  const skips = data?.skip || NO_SKIPS;
+  const skipsRef = useRef(skips); // for the player listener, which must not restart when they load
+  skipsRef.current = skips;
+
+  const markWatched = useTracking({ player, media, target: trackTarget, threshold: data?.threshold ?? 0.9, onWatched });
+  // The credits can start before the watched threshold, and auto-next leaves there
+  useEffect(() => {
+    if (nearEnd) markWatched();
+  }, [nearEnd, markWatched]);
+
+  // Our own copy of the position (skip buttons); remembers a
   // player that really plays; on a player error, Auto moves to the next one.
   useEffect(() => {
     if (!player?.tracksProgress) return undefined;
@@ -229,12 +242,14 @@ export default function Watch() {
         clock.current.report(pos);
         // not every player sends "ended"; the last 2 s count as the end too
         if (dur > 0 && pos >= dur - 2) setEnded(true);
-        setNearEnd(dur > 0 && pos >= dur - NEXT_LEAD_SEC);
-        clearLead();
-        const untilLead = dur - NEXT_LEAD_SEC - pos;
-        if (dur > 0 && untilLead > 0 && untilLead <= 15) leadTimer = setTimeout(() => setNearEnd(true), untilLead * 1000);
         if (first === null) first = pos;
         else if (pos !== first) setMoved(true);
+        const credits = pos !== first ? creditsStart(skipsRef.current, dur) : null;
+        const lead = Math.min(dur - NEXT_LEAD_SEC, credits ?? Infinity);
+        setNearEnd(dur > 0 && pos >= lead);
+        clearLead();
+        const untilLead = lead - pos;
+        if (dur > 0 && untilLead > 0 && untilLead <= 15) leadTimer = setTimeout(() => setNearEnd(true), untilLead * 1000);
         if (pos > 1 && !remembered) {
           remembered = true;
           rememberSource(player.id);
@@ -270,13 +285,8 @@ export default function Watch() {
     };
   }, [player, candidates, choice, titleKey, rememberSource]);
 
-  // Your own skip times, plus AniSkip's (anime) for each kind you haven't set yourself
-  const skipAuto = data?.skip_auto;
-  const skipAll = useMemo(
-    () => [...skip, ...(skipAuto || []).filter((a) => !skip.some((s) => s.kind === a.kind)).map((a) => ({ ...a, auto: true }))],
-    [skip, skipAuto],
-  );
-  const activeSkip = media?.type !== 'movie' && player?.resumes !== false ? skipAll.find((s) => position >= s.start && position < s.end - 1) : null;
+  // Credits that run to the end have no end to skip to: the Up next card covers those
+  const activeSkip = media?.type !== 'movie' && player?.resumes !== false ? skips.find((s) => s.end !== null && position >= s.start && position < s.end - 1) : null;
   const doSkip = useCallback((s) => {
     setPosition(s.end);
     setJumpTo(s.end);
@@ -284,7 +294,7 @@ export default function Watch() {
     clock.current.seek(s.end);
   }, []);
 
-  // Auto-skip (anime). Only while the position really moves forward, and only for a part
+  // Auto-skip. Only while the position really moves forward, and only for a part
   // that ends after the spot this player was started at: so it never throws away a resume
   // position, and rewinding into a skipped intro plays it (the button is still there).
   const lastPosition = useRef(0);
@@ -293,10 +303,10 @@ export default function Watch() {
     lastPosition.current = position;
     const playing = step > 0 && step < 15; // some players report every 10 s
     const wanted = (s) => autoSkip[s.kind] && s.end > (jumpTo ?? startAt);
-    if (state.loading || media?.type !== 'anime' || !playing || !activeSkip || !wanted(activeSkip)) return;
+    if (state.loading || !playing || !activeSkip || !wanted(activeSkip)) return;
     // A recap running straight into the intro (or the reverse) is one jump, not two reloads
     let { end } = activeSkip;
-    for (let s; (s = skipAll.find((x) => wanted(x) && x.start <= end + 2 && x.end > end)); ) end = s.end;
+    for (let s; (s = skips.find((x) => wanted(x) && x.start <= end + 2 && x.end > end)); ) end = s.end;
     doSkip({ ...activeSkip, end });
   }, [position]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -400,9 +410,9 @@ export default function Watch() {
     setAutoSkip((a) => ({ ...a, [kind]: v }));
     localStorage.setItem(`wt.autoskip.${kind}`, v ? 'on' : 'off');
   };
-  // Offered on anime episodes with an intro or recap time, in a player that can skip
+  // Offered on episodes with an intro or recap time, in a player that can skip
   const canAutoSkip =
-    media.type === 'anime' && source?.kind === 'iframe' && player?.resumes !== false && skipAll.some((s) => s.kind === 'intro' || s.kind === 'recap');
+    series && source?.kind === 'iframe' && player?.resumes !== false && skips.some((s) => s.kind === 'intro' || s.kind === 'recap');
   const startOver = () => {
     setJumpTo(null);
     setPosition(0);
@@ -470,13 +480,13 @@ export default function Watch() {
             />
           )}
           {subs.on && <SubtitleOverlay cues={subs.cues} clock={clock.current} offset={subs.offset} />}
-          {activeSkip && (
+          {activeSkip && !(nextUp && activeSkip.kind === 'outro') && (
             <button
               onClick={() => doSkip(activeSkip)}
               className="absolute bottom-16 right-4 z-10 inline-flex items-center gap-2 rounded-md bg-white/95 px-4 py-2 text-sm font-semibold text-black shadow-lg hover:bg-white"
             >
               <SkipForward size={16} /> Skip {activeSkip.kind}
-              {activeSkip.auto && <span className="font-normal text-neutral-600">(AniSkip)</span>}
+              {activeSkip.by && <span className="font-normal text-neutral-600">({activeSkip.by})</span>}
             </button>
           )}
         </div>
@@ -531,18 +541,22 @@ export default function Watch() {
           Where to watch <ArrowRight size={12} />
         </button>
       </div>
-      {media.type === 'anime' && (
+      {(media.type === 'anime' || canAutoSkip) && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 inline-flex items-center gap-1.5 text-xs text-neutral-500">
-            <AudioLines size={12} /> Audio
-          </span>
-          {['sub', 'dub'].map((v) => (
-            <button key={v} onClick={() => pickAudio(v)} className={pill(audio === v)} aria-pressed={audio === v}>
-              {v === 'sub' ? 'Sub' : 'Dub'}
-            </button>
-          ))}
+          {media.type === 'anime' && (
+            <>
+              <span className="mr-1 inline-flex items-center gap-1.5 text-xs text-neutral-500">
+                <AudioLines size={12} /> Audio
+              </span>
+              {['sub', 'dub'].map((v) => (
+                <button key={v} onClick={() => pickAudio(v)} className={pill(audio === v)} aria-pressed={audio === v}>
+                  {v === 'sub' ? 'Sub' : 'Dub'}
+                </button>
+              ))}
+            </>
+          )}
           {canAutoSkip && (
-            <span className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:ml-3">
+            <span className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs ${media.type === 'anime' ? 'sm:ml-3' : ''}`}>
               {['intro', 'recap'].map((kind) => (
                 <Toggle
                   key={kind}
@@ -550,7 +564,7 @@ export default function Watch() {
                   label={`Auto-skip ${kind}`}
                   on={autoSkip[kind]}
                   onToggle={() => toggleAutoSkip(kind)}
-                  title={`Skip the ${kind} by itself, on every anime episode with a known ${kind} time`}
+                  title={`Skip the ${kind} by itself, on every episode with a known ${kind} time`}
                 />
               ))}
             </span>
@@ -575,7 +589,7 @@ export default function Watch() {
     </div>
   );
 
-  // Player controls that belong with the episode: prev/next, watched, skip times, fallback
+  // Player controls that belong with the episode: prev/next, watched, fallback
   const controls = (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       {series && (
@@ -622,12 +636,7 @@ export default function Watch() {
       )}
       <span className="ml-auto" />
       {series && (
-        <Toggle icon={ListVideo} label="Auto-play next" on={autoNext} onToggle={toggleAutoNext} title="Play the next episode 10 s after this one ends" />
-      )}
-      {source?.kind === 'iframe' && series && (
-        <button onClick={() => setEditSkip((v) => !v)} className="inline-flex items-center gap-1.5 text-neutral-400 hover:text-white">
-          <Timer size={14} /> {skip.length ? 'Edit skip times' : 'Set skip intro'}
-        </button>
+        <Toggle icon={ListVideo} label="Auto-play next" on={autoNext} onToggle={toggleAutoNext} title="Play the next episode when the credits start (or at the end, when that isn't known)" />
       )}
       {source?.kind === 'iframe' && (
         <button onClick={() => setEditSubs((v) => !v)} className="inline-flex items-center gap-1.5 text-neutral-400 hover:text-white">
@@ -640,7 +649,7 @@ export default function Watch() {
           title="Keys work after clicking outside the player: the player keeps its own keys while it has focus."
         >
           <Keyboard size={14} /> F{upNext ? ' · N' : ''}
-          {skipAll.length ? ' · S' : ''}
+          {skips.length ? ' · S' : ''}
         </span>
       )}
     </div>
@@ -681,9 +690,6 @@ export default function Watch() {
               rareTimes={player?.timeReports === 'rare'}
               onClose={() => setEditSubs(false)}
             />
-          )}
-          {editSkip && (
-            <SkipEditor media={media} skip={skip} auto={skipAuto || []} position={position} onSaved={setSkip} onClose={() => setEditSkip(false)} />
           )}
           <MediaInfo
             media={media}

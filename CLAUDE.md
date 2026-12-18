@@ -20,6 +20,7 @@ Work through it phase by phase and tick off the checklist items there as they ar
 - `npm run user:create -- --username dean --name "Dean" --admin` — creates a user (prompts for password)
 - `npm run migrate` — applies `server/db/migrations/`
 - `npm run build` — builds the client into `client/dist/`
+- `npm test` — server and client tests (`tests/`; own database `<DB_NAME>_test`, all services faked). Run before a release; add a test with each fix in tracking, home rows or sync
 - `npm run sync` — one sync worker run (`npm run dev` already runs it every minute; it also makes the weekly backup)
 - `npm run backup` — database backup now (`backups/`, gitignored)
 - `npm run unlock` — clears every sign-in block (12-hour IP blocks and locked PINs)

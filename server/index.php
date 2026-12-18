@@ -15,6 +15,7 @@ require __DIR__ . '/src/auth.php';
 require __DIR__ . '/src/cache.php';
 require __DIR__ . '/src/tmdb.php';
 require __DIR__ . '/src/anilist.php';
+require __DIR__ . '/src/introdb.php';
 require __DIR__ . '/src/catalog.php';
 require __DIR__ . '/src/settings.php';
 require __DIR__ . '/src/tracking.php';

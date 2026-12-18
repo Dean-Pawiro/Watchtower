@@ -169,7 +169,7 @@ Your progress and history are kept. Its AniList and Trakt entries stay too; remo
     else blocks.push({ group: row.group, rows: [row] });
   }
   const hero = heroList.length > 0;
-  const hasPersonal = rows.some((r) => ['continue', 'new_episodes', 'watching', 'watchlist'].includes(r.id));
+  const hasPersonal = rows.some((r) => ['continue', 'up_next', 'new_episodes', 'watching', 'watchlist'].includes(r.id));
 
   return (
     <div className={`space-y-10 pb-16 ${hero ? '' : 'pt-8'}`}>

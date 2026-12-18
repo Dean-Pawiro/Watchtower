@@ -7,6 +7,25 @@ All notable changes to Watchtower. The format follows
 `fix:` bumps PATCH, `feat!:` or a `BREAKING CHANGE:` footer bumps MAJOR, and `chore:`,
 `docs:`, `refactor:`, `style:` and `test:` don't change the version.
 
+## [Unreleased]
+
+### Added
+- Skip intro and recap for TV series, from TheIntroDB's community times, next to
+  AniSkip for anime. The Auto-skip intro and Auto-skip recap switches now show on
+  every episode with known times, series included.
+- Home, TV, Anime and Asian: an "Up next" row with the next episode of each show
+  you're watching, once you finished the one before it. When that episode is also
+  new it is marked New here instead of showing twice.
+
+### Changed
+- Auto-play next counts down when the closing credits start, when that is known
+  (10 seconds before the end otherwise, or when a scene follows the credits). The
+  episode counts as watched from then too.
+
+### Removed
+- Setting skip times by hand. Skip times now only come from AniSkip and TheIntroDB.
+  Times saved earlier are no longer used, exported or imported.
+
 ## [1.7.0] - 2026-12-18
 
 ### Added

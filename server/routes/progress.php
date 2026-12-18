@@ -129,6 +129,13 @@ $router->get('/watch/{type}/{id}', function (array $params, array $user) {
         }
     }
 
+    // the players and TheIntroDB number like TMDB: shows with an episode group convert back
+    $play = null;
+    if ($ref['type'] === 'tv' && $target['season'] > 0
+        && ($p = episode_group_to_tmdb($ref['id'], (int) $target['season'], (int) $target['episode']))) {
+        $play = ['season' => $p[0], 'episode' => $p[1]];
+    }
+
     $mediaId = find_media_id($ref);
     $remembered = $mediaId ? q_one('SELECT source_id FROM player_memory WHERE user_id = ? AND media_id = ?', [$user['id'], $mediaId]) : null;
     json_response([
@@ -139,44 +146,29 @@ $router->get('/watch/{type}/{id}', function (array $params, array $user) {
         'state' => user_media_state($user['id'], $mediaId),
         'episode' => $episodeInfo,
         'threshold' => watched_threshold($user['id']),
-        'skip' => skip_times($user['id'], find_media_id($ref)),
-        // the players number like TMDB: shows with an episode group convert back
-        'play' => $ref['type'] === 'tv' && $target['season'] > 0
-            ? (($p = episode_group_to_tmdb($ref['id'], (int) $target['season'], (int) $target['episode']))
-                ? ['season' => $p[0], 'episode' => $p[1]] : null)
-            : null,
-        // anime: AniSkip's times for this episode; your own times win per kind
-        'skip_auto' => $ref['type'] === 'anime' && $target['episode'] > 0
-            ? aniskip_times(($details['external_ids']['mal_id'] ?? null) ?: null, (int) $target['episode']) : [],
+        'play' => $play,
+        // community times for this episode
+        'skip' => community_skip_times($ref, $details, $target, $play),
     ]);
 });
 
-/** Your intro/recap times for a show: [{ kind, start, end }]. */
-function skip_times(int $userId, ?int $mediaId): array
+/**
+ * Community intro/recap/outro times for what's playing, each with its source in `by`:
+ * AniSkip for anime, TheIntroDB for TV ($play: the episode in TMDB's numbering).
+ */
+function community_skip_times(array $ref, array $details, array $target, ?array $play): array
 {
-    if (!$mediaId) return [];
-    return array_map(fn ($r) => ['kind' => $r['kind'], 'start' => (int) $r['start_sec'], 'end' => (int) $r['end_sec']],
-        q_all('SELECT kind, start_sec, end_sec FROM skip_times WHERE user_id = ? AND media_id = ?', [$userId, $mediaId]));
-}
-
-// POST /api/skip — body { type, id, kind: 'intro'|'recap', start, end } (seconds); saved once per show
-$router->post('/skip', function (array $params, array $user) {
-    $body = request_body();
-    $ref = parse_ref($body['type'] ?? null, $body['id'] ?? null);
-    if ($ref['type'] === 'movie') throw new HttpError(400, 'Skip times are for shows');
-    $kind = $body['kind'] ?? '';
-    if (!in_array($kind, ['intro', 'recap'], true)) throw new HttpError(400, 'Invalid kind');
-    $start = $body['start'] ?? null;
-    $end = $body['end'] ?? null;
-    if (!is_int($start) || !is_int($end) || $start < 0 || $end <= $start || $end > 3 * 3600) {
-        throw new HttpError(400, 'The end must come after the start');
+    if ($ref['type'] === 'anime' && $target['episode'] > 0) {
+        $by = 'AniSkip';
+        $times = aniskip_times(($details['external_ids']['mal_id'] ?? null) ?: null, (int) $target['episode']);
+    } elseif ($ref['type'] === 'tv' && $play) {
+        $by = 'TheIntroDB';
+        $times = introdb_times($ref['id'], $play['season'], $play['episode']);
+    } else {
+        return [];
     }
-    $mediaId = ensure_media($ref);
-    q('INSERT INTO skip_times (user_id, media_id, kind, start_sec, end_sec) VALUES (?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE start_sec = VALUES(start_sec), end_sec = VALUES(end_sec)',
-      [$user['id'], $mediaId, $kind, $start, $end]);
-    json_response(['skip' => skip_times($user['id'], $mediaId)]);
-});
+    return array_map(fn ($t) => $t + ['by' => $by], $times);
+}
 
 // POST /api/player-source — body { type, id, source }: the player source that played
 // this title (or that you picked). An opaque id from the client; Auto tries it first.
@@ -189,11 +181,4 @@ $router->post('/player-source', function (array $params, array $user) {
        ON DUPLICATE KEY UPDATE source_id = VALUES(source_id)',
       [$user['id'], ensure_media($ref), $source]);
     no_content();
-});
-
-// DELETE /api/skip/{type}/{id}/{kind}
-$router->delete('/skip/{type}/{id}/{kind}', function (array $params, array $user) {
-    $mediaId = find_media_id(parse_ref($params['type'], $params['id']));
-    if ($mediaId) q('DELETE FROM skip_times WHERE user_id = ? AND media_id = ? AND kind = ?', [$user['id'], $mediaId, $params['kind']]);
-    json_response(['skip' => skip_times($user['id'], $mediaId)]);
 });

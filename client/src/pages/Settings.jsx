@@ -148,7 +148,7 @@ function YourData() {
       const data = JSON.parse(await file.text());
       const r = await api.importData(data);
       const c = r.imported;
-      setMsg({ ok: true, text: `Imported ${c.library} new titles, ${c.progress} episode records, ${c.history} history entries and ${c.skip_times} skip times.` });
+      setMsg({ ok: true, text: `Imported ${c.library} new titles, ${c.progress} episode records and ${c.history} history entries.` });
     } catch (err) {
       setMsg({ text: err instanceof SyntaxError ? 'That file is not valid JSON.' : err.message });
     } finally {

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { api } from './api.js';
 
 const SAVE_EVERY_MS = 15_000;
@@ -8,10 +8,12 @@ const SAVE_EVERY_MS = 15_000;
  * save on first play, every 15 s and on pause; sendBeacon when the tab is
  * hidden or closed; mark watched once at the threshold or on ended.
  * Works with any adapter through the contract's listen().
+ * Returns markWatched(), for when the page knows sooner (the closing credits started).
  */
 export function useTracking({ player, media, target, threshold, onWatched }) {
   const onWatchedRef = useRef(onWatched);
   onWatchedRef.current = onWatched;
+  const markRef = useRef(null);
 
   // target.restart: bumped by "Start over", so tracking starts again from 0:00
   const key = player && media && target ? `${player.id}:${media.type}:${target.season}:${target.episode}:${target.restart || 0}` : null;
@@ -57,14 +59,17 @@ export function useTracking({ player, media, target, threshold, onWatched }) {
     const markWatched = () => {
       if (st.watched) return;
       st.watched = true;
+      const notify = onWatchedRef.current; // this episode's: the answer can come after the page moved on
       api.markWatched(body()).then(
-        (r) => onWatchedRef.current?.(r),
+        (r) => notify?.(r),
         (err) => {
           st.watched = false; // retry on the next timeupdate
           console.warn('[tracking] mark watched failed', err.message);
         },
       );
     };
+
+    markRef.current = markWatched;
 
     const unsubscribe = player.listen({
       onProgress(pos, dur) {
@@ -99,10 +104,13 @@ export function useTracking({ player, media, target, threshold, onWatched }) {
     window.addEventListener('pagehide', beacon);
 
     return () => {
+      markRef.current = null;
       unsubscribe();
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', beacon);
       beacon(); // leaving the watch page or switching episode
     };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return useCallback(() => markRef.current?.(), []);
 }

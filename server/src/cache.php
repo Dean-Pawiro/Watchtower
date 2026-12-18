@@ -26,6 +26,9 @@ const TTL = [
     'episode_group' => 24 * 3600, // TMDB episode groups (episode_groups.php)
     'aniskip' => 7 * 24 * 3600,   // AniSkip intro/outro times per episode
     'aniskip_none' => 24 * 3600,  // no AniSkip times yet: ask again tomorrow
+    'introdb' => 7 * 24 * 3600,   // TheIntroDB intro/recap/credits times per TV episode
+    'introdb_none' => 24 * 3600,
+    'introdb_failed' => 10 * 60,  // unreachable: don't ask on every episode
 ];
 
 /** cache_key is VARCHAR(255): long keys keep a readable prefix plus a hash. */

@@ -8,7 +8,7 @@ declare(strict_types=1);
 
 const EXPORT_VERSION = 1;
 
-// GET /api/export — library, progress, history, skip times and settings
+// GET /api/export — library, progress, history and settings
 $router->get('/export', function (array $params, array $user) {
     $uid = $user['id'];
     $media = [];
@@ -35,15 +35,13 @@ $router->get('/export', function (array $params, array $user) {
     $history = array_map(fn ($r) => ['media' => $ref($r), 'season' => $r['season'] === null ? null : (int) $r['season'],
         'episode' => $r['episode'] === null ? null : (int) $r['episode'], 'watched_at' => $r['watched_at'], 'seconds' => $r['seconds'] === null ? null : (int) $r['seconds']],
         q_all("SELECT $cols, x.season, x.episode, x.watched_at, x.seconds FROM history x $join WHERE x.user_id = ? ORDER BY x.watched_at", [$uid]));
-    $skip = array_map(fn ($r) => ['media' => $ref($r), 'kind' => $r['kind'], 'start' => (int) $r['start_sec'], 'end' => (int) $r['end_sec']],
-        q_all("SELECT $cols, x.kind, x.start_sec, x.end_sec FROM skip_times x $join WHERE x.user_id = ?", [$uid]));
     $settings = [];
     foreach (q_all('SELECT setting_key, value FROM user_settings WHERE user_id = ?', [$uid]) as $s) $settings[$s['setting_key']] = $s['value'];
 
     json_response([
         'app' => 'watchtower', 'version' => EXPORT_VERSION, 'exported_at' => date('c'), 'username' => $user['username'],
         'media' => (object) $media, 'library' => $library, 'progress' => $progress, 'history' => $history,
-        'skip_times' => $skip, 'settings' => (object) $settings,
+        'settings' => (object) $settings,
     ]);
 });
 
@@ -81,7 +79,7 @@ $router->post('/import', function (array $params, array $user) {
     $ids = [];
     foreach ($d['media'] as $key => $m) if (is_array($m) && ($id = import_media($m))) $ids[(string) $key] = $id;
     $mid = fn ($row) => is_array($row) ? ($ids[(string) ($row['media'] ?? '')] ?? null) : null;
-    $count = ['library' => 0, 'progress' => 0, 'history' => 0, 'skip_times' => 0];
+    $count = ['library' => 0, 'progress' => 0, 'history' => 0];
 
     db()->beginTransaction();
     try {
@@ -111,12 +109,6 @@ $router->post('/import', function (array $params, array $user) {
             q('INSERT INTO history (user_id, media_id, season, episode, watched_at, seconds) VALUES (?, ?, ?, ?, ?, ?)',
               [$uid, $m, $s, $e, $at, is_int($r['seconds'] ?? null) ? max(0, $r['seconds']) : null]);
             $count['history']++;
-        }
-        foreach ($d['skip_times'] ?? [] as $r) {
-            if (!($m = $mid($r)) || !in_array($r['kind'] ?? null, ['intro', 'recap'], true)) continue;
-            $a = (int) ($r['start'] ?? -1); $b = (int) ($r['end'] ?? -1);
-            if ($a < 0 || $b <= $a || $b > 10800) continue;
-            $count['skip_times'] += q('INSERT IGNORE INTO skip_times (user_id, media_id, kind, start_sec, end_sec) VALUES (?, ?, ?, ?, ?)', [$uid, $m, $r['kind'], $a, $b])->rowCount();
         }
         db()->commit();
     } catch (Throwable $e) {

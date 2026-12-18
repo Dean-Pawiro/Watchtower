@@ -73,6 +73,7 @@ const HTTP_RETRY_WAIT_MS = [300, 900]; // GET only: one wait per extra try
  */
 function http_request(string $source, string $method, string $url, array $headers = [], ?string $body = null): array
 {
+    if (defined('HTTP_FAKE')) return (HTTP_FAKE)($source, $method, $url, $body); // tests/lib.php: nothing goes online
     $waits = $method === 'GET' ? HTTP_RETRY_WAIT_MS : [];
     for ($try = 0; ; $try++) {
         $ch = curl_init($url);
