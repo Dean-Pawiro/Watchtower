@@ -52,6 +52,9 @@
  * @property {(frame: HTMLIFrameElement, opts: {startAt: number}) => void} [attach]
  *   called on every iframe load, for players that need a message from the page
  *   (a resume position, a channel handshake)
+ * @property {(seconds: number) => boolean} [seek]  jump the playing frame to a time
+ *   without reloading it (skip buttons); returns false when it can't right now, and the
+ *   page then reloads the player at that time instead
  * @property {boolean} [resumes]  false when the player can't start at a position
  * @property {'rare'} [timeReports]  'rare' when the player seldom reports its position
  *   (Watchtower's own subtitles then warn that their timing can drift)

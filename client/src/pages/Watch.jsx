@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, ArrowRight, AudioLines, Check, ListVideo, ChevronLeft, ChevronRight, Info, Captions, Keyboard, Maximize, RotateCcw, SkipForward, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, AudioLines, Check, ListVideo, ChevronLeft, ChevronRight, Info, Captions, Keyboard, Maximize, RotateCcw, SkipForward, X } from 'lucide-react';
 import { canFullscreen, exitFullscreen, fullscreenElement, onFullscreenChange, requestFullscreen } from '../lib/fullscreen.js';
 import { api } from '../lib/api.js';
 import { useTracking } from '../lib/useTracking.js';
-import { creditsStart } from '../lib/credits.js';
+import { creditsSkip, creditsStart } from '../lib/credits.js';
 import { playersFor, playerById, fallbackPlayer } from '../players/index.js';
 import NextUpCard from '../components/NextUpCard.jsx';
 import { SubtitleOverlay, SubtitlePanel, useOwnSubtitles } from '../components/Subtitles.jsx';
@@ -52,14 +52,17 @@ export default function Watch() {
   const [nearEnd, setNearEnd] = useState(false); // in the credits, or within NEXT_LEAD_SEC of the end: auto-next counts down
   const [nextDismissed, setNextDismissed] = useState(false);
   const [autoNext, setAutoNext] = useState(() => localStorage.getItem('wt.autoplay') !== 'off');
-  // Skip the intro / recap without pressing the button (off until switched on)
+  // Skip the intro / recap / end credits without pressing the button (off until switched on)
   const [autoSkip, setAutoSkip] = useState(() => ({
     intro: localStorage.getItem('wt.autoskip.intro') === 'on',
     recap: localStorage.getItem('wt.autoskip.recap') === 'on',
+    outro: localStorage.getItem('wt.autoskip.outro') === 'on',
   }));
   const [watchedNow, setWatchedNow] = useState(false);
   const [position, setPosition] = useState(0); // seconds, from the player's timeupdate
+  const [duration, setDuration] = useState(0); // the episode's length, once the player reports it
   const [jumpTo, setJumpTo] = useState(null); // a skip reloads the player at this second
+  const seekedTo = useRef(0); // the furthest skip done without a reload (players with seek())
   const [jumps, setJumps] = useState(0); // skips so far: skipping to the same second again still reloads
   const [filled, setFilled] = useState(false);
   const [editSubs, setEditSubs] = useState(false);
@@ -88,6 +91,8 @@ export default function Watch() {
     setNextDismissed(false);
     setWatchedNow(false);
     setPosition(0);
+    setDuration(0);
+    seekedTo.current = 0;
     setJumpTo(null);
     setRestarts(0);
     api.watch(type, id, ep, { signal: ctrl.signal }).then(
@@ -239,6 +244,7 @@ export default function Watch() {
     const stop = player.listen({
       onProgress: (pos, dur) => {
         setPosition(pos);
+        if (dur > 0) setDuration(dur);
         clock.current.report(pos);
         // not every player sends "ended"; the last 2 s count as the end too
         if (dur > 0 && pos >= dur - 2) setEnded(true);
@@ -287,23 +293,42 @@ export default function Watch() {
 
   // Credits that run to the end have no end to skip to: the Up next card covers those
   const activeSkip = media?.type !== 'movie' && player?.resumes !== false ? skips.find((s) => s.end !== null && position >= s.start && position < s.end - 1) : null;
+  // Players that can jump on a message move there; the rest reload at that second
   const doSkip = useCallback((s) => {
     setPosition(s.end);
+    clock.current.seek(s.end);
+    if (player?.seek?.(s.end)) {
+      seekedTo.current = Math.max(seekedTo.current, s.end);
+      return;
+    }
     setJumpTo(s.end);
     setJumps((n) => n + 1);
-    clock.current.seek(s.end);
-  }, []);
+  }, [player]);
 
   // Auto-skip. Only while the position really moves forward, and only for a part
   // that ends after the spot this player was started at: so it never throws away a resume
   // position, and rewinding into a skipped intro plays it (the button is still there).
+  // End credits: to the scene after them, or, when they run to the end, the next episode now.
   const lastPosition = useRef(0);
+  const leftAt = useRef(null); // the episode auto-skip already left, so it navigates once
   useEffect(() => {
     const step = position - lastPosition.current;
     lastPosition.current = position;
     const playing = step > 0 && step < 15; // some players report every 10 s
-    const wanted = (s) => autoSkip[s.kind] && s.end > (jumpTo ?? startAt);
-    if (state.loading || !playing || !activeSkip || !wanted(activeSkip)) return;
+    const from = Math.max(jumpTo ?? startAt, seekedTo.current);
+    if (state.loading || !playing) return;
+    const credits = autoSkip.outro && media?.type !== 'movie' && player?.resumes !== false ? creditsSkip(skips, duration) : null;
+    if (credits && credits.start > from && position >= credits.start && position < (credits.to ?? duration) - 2) {
+      if (credits.to !== null) return doSkip({ end: credits.to });
+      const n = next || target?.next;
+      const here = `${type}/${id}/${season}/${episode}`;
+      if (!n || nextDismissed || leftAt.current === here) return;
+      leftAt.current = here;
+      markWatched();
+      return goTo(n);
+    }
+    const wanted = (s) => s.kind !== 'outro' && autoSkip[s.kind] && s.end > from;
+    if (!activeSkip || !wanted(activeSkip)) return;
     // A recap running straight into the intro (or the reverse) is one jump, not two reloads
     let { end } = activeSkip;
     for (let s; (s = skips.find((x) => wanted(x) && x.start <= end + 2 && x.end > end)); ) end = s.end;
@@ -410,10 +435,13 @@ export default function Watch() {
     setAutoSkip((a) => ({ ...a, [kind]: v }));
     localStorage.setItem(`wt.autoskip.${kind}`, v ? 'on' : 'off');
   };
-  // Offered on episodes with an intro or recap time, in a player that can skip
-  const canAutoSkip =
-    series && source?.kind === 'iframe' && player?.resumes !== false && skips.some((s) => s.kind === 'intro' || s.kind === 'recap');
+  // Offered per kind on episodes with such a time, in a player that can skip
+  const skipKinds = series && source?.kind === 'iframe' && player?.resumes !== false
+    ? [...(skips.some((s) => s.kind === 'intro' || s.kind === 'recap') ? ['intro', 'recap'] : []), ...(skips.some((s) => s.kind === 'outro') ? ['outro'] : [])]
+    : [];
+  const canAutoSkip = skipKinds.length > 0;
   const startOver = () => {
+    seekedTo.current = 0;
     setJumpTo(null);
     setPosition(0);
     setEnded(false);
@@ -521,25 +549,25 @@ export default function Watch() {
         <span className="mr-1 inline-flex items-center gap-1.5 text-xs text-neutral-500">
           <Info size={12} /> Source
         </span>
-        {candidates.length > 1 && (
-          <button onClick={() => pickSource('auto')} className={pill(choice === 'auto')} aria-pressed={choice === 'auto'}>
-            Auto{choice === 'auto' && player ? ` · ${player.name}` : ''}
-          </button>
-        )}
-        {candidates.map((p) => (
-          <button
-            key={p.id}
-            onClick={() => pickSource(p.id)}
-            className={pill(choice === p.id || (candidates.length === 1 && choice === 'auto'))}
-            aria-pressed={choice === p.id}
-            title={p.resumes === false ? "Starts from the beginning: this player can't resume" : undefined}
+        {/* Auto unless a source was picked for this title (kept per title in this browser) */}
+        <label className="relative inline-flex items-center">
+          <span className="sr-only">Source</span>
+          <select
+            value={choice === 'auto' || choice === 'external' || candidates.some((p) => p.id === choice) ? choice : 'auto'}
+            onChange={(e) => pickSource(e.target.value)}
+            className="cursor-pointer appearance-none rounded-md bg-neutral-900 py-1 pl-3 pr-8 text-xs font-medium text-white ring-1 ring-white/15 outline-none transition-[box-shadow] duration-150 hover:ring-white/40 focus-visible:ring-white/60"
           >
-            {p.name}
-          </button>
-        ))}
-        <button onClick={() => pickSource('external')} className={`${pill(choice === 'external')} inline-flex items-center gap-1`}>
-          Where to watch <ArrowRight size={12} />
-        </button>
+            {candidates.length > 0 && <option value="auto">Auto{choice === 'auto' && player && player !== fallbackPlayer ? ` · ${player.name}` : ''}</option>}
+            {candidates.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}{p.resumes === false ? ' (starts at 0:00)' : ''}
+              </option>
+            ))}
+            <option value="external">Where to watch</option>
+          </select>
+          <ChevronDown size={14} className="pointer-events-none absolute right-2.5 text-neutral-400" />
+        </label>
+        {choice === 'external' && <span className="text-xs text-neutral-500">Opens the title outside Watchtower</span>}
       </div>
       {(media.type === 'anime' || canAutoSkip) && (
         <div className="flex flex-wrap items-center gap-1.5">
@@ -557,14 +585,18 @@ export default function Watch() {
           )}
           {canAutoSkip && (
             <span className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs ${media.type === 'anime' ? 'sm:ml-3' : ''}`}>
-              {['intro', 'recap'].map((kind) => (
+              {skipKinds.map((kind) => (
                 <Toggle
                   key={kind}
                   icon={SkipForward}
-                  label={`Auto-skip ${kind}`}
+                  label={`Auto-skip ${kind === 'outro' ? 'credits' : kind}`}
                   on={autoSkip[kind]}
                   onToggle={() => toggleAutoSkip(kind)}
-                  title={`Skip the ${kind} by itself, on every episode with a known ${kind} time`}
+                  title={
+                    kind === 'outro'
+                      ? 'Skip the end credits by themselves: to the scene after them, or straight to the next episode when they run to the end'
+                      : `Skip the ${kind} by itself, on every episode with a known ${kind} time`
+                  }
                 />
               ))}
             </span>
