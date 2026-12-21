@@ -7,6 +7,20 @@ All notable changes to Watchtower. The format follows
 `fix:` bumps PATCH, `feat!:` or a `BREAKING CHANGE:` footer bumps MAJOR, and `chore:`,
 `docs:`, `refactor:`, `style:` and `test:` don't change the version.
 
+## [1.9.0] - 2026-12-21
+
+### Added
+- An Auto-skip credits switch next to Auto-skip intro and recap, on series and
+  anime episodes with known end credits times. When a scene follows the credits it
+  jumps there; when the credits run to the end it opens the next episode right
+  away. Off by default and remembered per browser.
+- Another player source for movies and series. Skips on sources that can jump to a
+  time no longer reload the player, so playback keeps going.
+
+### Changed
+- The source picker on the watch page is a dropdown: Auto by default, or the source
+  you picked for that title.
+
 ## [1.8.0] - 2026-12-18
 
 ### Added
